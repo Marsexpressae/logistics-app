@@ -967,14 +967,16 @@ const RPC: Record<string, (a: any) => { data: any; error: { message: string } | 
     return { data: row.id, error: null };
   },
 
-  remove_return_form_file({ p_id }) {
+  remove_return_form_file({ p_id, p_reason }) {
     if (!mockCan("returns.manage")) return noPermission();
+    const why = String(p_reason ?? "").trim().slice(0, 300);
+    if (!why) return fail("Enter the reason for removing this file");
     const d = db();
     const f = d.return_form_files.find((x) => x.id === p_id);
     if (!f) return fail("File not found");
     const r = d.returns.find((x) => x.id === f.return_id)!;
     d.return_form_files = d.return_form_files.filter((x) => x !== f);
-    d.booking_events.push({ id: uid(), booking_id: r.booking_id, kind: "return_form_removed", reason: `${r.code}: signed form file removed${f.file_name ? ` (${f.file_name})` : ""}`,
+    d.booking_events.push({ id: uid(), booking_id: r.booking_id, kind: "return_form_removed", reason: `${r.code}: signed form file removed${f.file_name ? ` (${f.file_name})` : ""}. Reason: ${why}`,
       old_date: null, new_date: null, actor_name: personName(), created_at: now() });
     save();
     return { data: f.path, error: null };

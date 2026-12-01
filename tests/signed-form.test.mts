@@ -48,11 +48,15 @@ test("mock: removing a file gives back its path and writes the history", async (
   const done = await aReturn(true);
   await add(done.id, "a.jpg");
   const file = (await rows("return_form_files"))[0];
-  const removed = await rpc("remove_return_form_file", { p_id: file.id });
+  assert.match(await msg("remove_return_form_file", { p_id: file.id, p_reason: "  " }), /reason/);
+  assert.equal((await rows("return_form_files")).length, 1, "no reason, no removal");
+  const removed = await rpc("remove_return_form_file", { p_id: file.id, p_reason: "Wrong form" });
   assert.equal(removed.data, file.path);
   assert.equal((await rows("return_form_files")).length, 0);
-  assert.equal((await rows("booking_events")).filter((e) => e.kind === "return_form_removed").length, 1);
-  assert.match(await msg("remove_return_form_file", { p_id: file.id }), /File not found/);
+  const gone = (await rows("booking_events")).filter((e) => e.kind === "return_form_removed");
+  assert.equal(gone.length, 1);
+  assert.match(gone[0].reason, /Reason: Wrong form/);
+  assert.match(await msg("remove_return_form_file", { p_id: file.id, p_reason: "x" }), /File not found/);
 });
 
 test("mock: the Completed list can tell which returns have a signed form (the embed the screens use)", async () => {
@@ -69,7 +73,7 @@ const card = () => read("src/components/warehouse/SignedFormCard.tsx");
 test("the Signed form card uses the private store and the two functions, takes photos and PDFs, and keeps to the project rules", () => {
   const code = card();
   assert.ok(code.includes('"return-forms"') && code.includes("storage.from(STORE)"), "the files go to the private store");
-  for (const needle of ["add_return_form_file", "remove_return_form_file", "return_form_files", "shrinkImage", "createSignedUrls", "application/pdf", "MAX_FILES = 5", "Take photo or upload", "Not uploaded yet", "Add another page", "confirmAction"]) {
+  for (const needle of ["add_return_form_file", "remove_return_form_file", "return_form_files", "shrinkImage", "createSignedUrls", "application/pdf", "MAX_FILES = 5", "Take photo or upload", "Not uploaded yet", "Add another page", "askText"]) {
     assert.ok(code.includes(needle), `the card should use ${needle}`);
   }
   assert.match(code, /type="file"/);
@@ -153,4 +157,14 @@ test("the Signed form card shows how far a save has got, and the size of each fi
   assert.match(code, /Saving \$\{[^}]+\} of \$\{[^}]+\}/, "a multi-file save says which one it is on");
   assert.match(code, /role="status"/);
   assert.ok(code.includes("progress"));
+});
+
+test("removing a signed form file asks for a reason, and migration 0072 requires one", () => {
+  const code = card();
+  assert.match(code, /askText\(/);
+  assert.match(code, /p_reason/);
+  assert.equal(code.includes("confirmAction"), false);
+  const sql = read("supabase/migrations/0072_remove_form_file_reason.sql");
+  assert.match(sql, /remove_return_form_file\(p_id uuid, p_reason text\)/);
+  assert.match(sql, /Enter the reason for removing this file/);
 });

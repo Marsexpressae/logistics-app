@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { Camera, Download, FileText, Image as ImageIcon, Plus, Trash2, Upload } from "lucide-react";
 import { Button, Card, ErrorMessage } from "@/components/ui/form";
-import { confirmAction } from "@/lib/ask";
+import { askText } from "@/lib/ask";
 import { fileSize, formatDate } from "@/lib/format";
 import { useQuery } from "@/lib/hooks";
 import { shrinkImage } from "@/lib/image";
@@ -133,10 +133,17 @@ export default function SignedFormCard({ returnId, canUpload, canRemove }: { ret
   };
 
   async function remove(f: FormFile) {
-    if (!(await confirmAction({ title: "Remove this file?", message: "The file is deleted and the removal is recorded on the booking.", confirmLabel: "Remove file", danger: true }))) return;
+    const reason = await askText({
+      title: "Remove this file?",
+      message: "The file is deleted. The reason is recorded on the booking.",
+      field: { label: "Reason", multiline: true },
+      confirmLabel: "Remove file",
+      danger: true,
+    });
+    if (!reason?.trim()) return;
     setBusy(true);
     setError(null);
-    const { data, error } = await supabase.rpc("remove_return_form_file", { p_id: f.id });
+    const { data, error } = await supabase.rpc("remove_return_form_file", { p_id: f.id, p_reason: reason });
     if (error) setError(error.message);
     else if (data) await supabase.storage.from(STORE).remove([data as string]);
     setBusy(false);

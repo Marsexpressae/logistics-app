@@ -2248,6 +2248,7 @@ test("return requests by package: preparing a form closes only the requests it c
 
 test("signed return form: files can be added to a completed return only, up to 5, by people who hand over; managers remove them", { skip }, async () => {
   await inTransaction(async (db) => {
+    await db.owner(readFileSync("supabase/migrations/0072_remove_form_file_reason.sql", "utf8")); // TEMP until applied
     const { booking, parcelIds } = await receivedBooking(db);
     const preparer = await db.person(["returns.prepare", "warehouse.view"], "sf-preparer");
     const completer = await db.person(["returns.complete", "warehouse.view"], "sf-completer");
@@ -2288,10 +2289,11 @@ test("signed return form: files can be added to a completed return only, up to 5
     assert.match((await db.error(() => db.as(completer, "delete from return_form_files where id = $1", [fileId]))) ?? "", /permission denied/);
 
     // managers remove a file, and get its path back to delete the stored copy
-    assert.match((await db.error(() => db.as(completer, "select remove_return_form_file($1)", [fileId]))) ?? "", /permission/i);
-    assert.equal((await db.as(manager, "select remove_return_form_file($1) p", [fileId]))[0].p, first);
+    assert.match((await db.error(() => db.as(completer, "select remove_return_form_file($1, 'x')", [fileId]))) ?? "", /permission/i);
+    assert.match((await db.error(() => db.as(manager, "select remove_return_form_file($1, '  ')", [fileId]))) ?? "", /reason/);
+    assert.equal((await db.as(manager, "select remove_return_form_file($1, 'Wrong form') p", [fileId]))[0].p, first);
     assert.equal((await db.owner("select count(*)::int n from return_form_files where return_id = $1", [ret]))[0].n, 4);
     assert.equal((await db.owner("select count(*)::int n from booking_events where booking_id = $1 and kind = 'return_form_removed'", [booking]))[0].n, 1);
-    assert.match((await db.error(() => db.as(manager, "select remove_return_form_file($1)", [fileId]))) ?? "", /File not found/);
+    assert.match((await db.error(() => db.as(manager, "select remove_return_form_file($1, 'again')", [fileId]))) ?? "", /File not found/);
   });
 });
