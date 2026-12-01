@@ -95,7 +95,7 @@ test("the return form page shows the card for a completed return, for people who
 
 test("the Completed list marks each return with or without a signed form", () => {
   const list = read("src/components/warehouse/ReturnsList.tsx");
-  assert.ok(list.includes("Signed form") && list.includes("No signed form"));
+  assert.ok(list.includes("Proof of return") && list.includes("No proof of return"));
   assert.ok(read("src/app/warehouse-inventory/page.tsx").includes("return_form_files(id)"));
   assert.ok(read("src/lib/types.ts").includes("return_form_files"));
 });
@@ -122,7 +122,7 @@ test("the Signed form card also takes a pasted file (Ctrl+V) and a dragged file,
   const code = card();
   assert.match(code, /addEventListener\("paste"/, "a paste listener on the page");
   assert.ok(code.includes("clipboardData"));
-  for (const needle of ["onDragOver", "onDragLeave", "onDrop", "dataTransfer", "Drag the signed form here, or press Ctrl+V to paste it", "Drop the file to add it", "Added from the clipboard", "Drop or paste another page here, or"]) {
+  for (const needle of ["onDragOver", "onDragLeave", "onDrop", "dataTransfer", "Drag the proof of return here, or press Ctrl+V to paste it", "Drop the file to add it", "Added from the clipboard", "Drop or paste another page here, or"]) {
     assert.ok(code.includes(needle), `the card should use ${needle}`);
   }
   // typing in a box, or an open dialog, must not swallow a paste

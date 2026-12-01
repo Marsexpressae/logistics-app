@@ -154,7 +154,7 @@ export default function SignedFormCard({ returnId, canUpload, canRemove }: { ret
     <div onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop} className="print:hidden">
     <Card>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-slate-900">Signed form</h2>
+        <h2 className="text-base font-semibold text-slate-900">Proof of Return</h2>
         <span className={`rounded-full px-3 py-1 text-sm font-medium ${list.length ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"}`}>
           {list.length ? `${list.length} ${list.length === 1 ? "file" : "files"}` : "Not uploaded yet"}
         </span>
@@ -170,7 +170,7 @@ export default function SignedFormCard({ returnId, canUpload, canRemove }: { ret
           {note}
         </p>
       )}
-      {!list.length && !canUpload && <p className="mb-3 text-sm text-slate-700">Nobody has added the signed form yet.</p>}
+      {!list.length && !canUpload && <p className="mb-3 text-sm text-slate-700">Nobody has added the proof of return yet.</p>}
       {list.length > 0 && (
         <ul className="mb-3 divide-y divide-slate-100">
           {list.map((f, i) => {
@@ -219,7 +219,7 @@ export default function SignedFormCard({ returnId, canUpload, canRemove }: { ret
             <>
               {!list.length && <Upload className="h-7 w-7 text-slate-500 coarse:hidden" aria-hidden="true" />}
               <p className="text-base font-medium text-slate-900 coarse:hidden">
-                {list.length ? "Drop or paste another page here, or" : "Drag the signed form here, or press Ctrl+V to paste it"}
+                {list.length ? "Drop or paste another page here, or" : "Drag the proof of return here, or press Ctrl+V to paste it"}
               </p>
               {!list.length && <p className="text-sm text-slate-700">Photos and PDFs, up to 5 files.</p>}
               <input ref={input} type="file" multiple hidden accept="image/jpeg,image/png,image/webp,application/pdf" onChange={onPick} />

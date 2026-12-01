@@ -49,9 +49,9 @@ export default function ScheduleHistory({ bookingId, reloadKey = 0 }: { bookingI
                                 : e.kind === "return_request_cancelled"
                                   ? "Return request cancelled"
                                   : e.kind === "return_form_added"
-                                    ? "Signed form added"
+                                    ? "Proof of return added"
                                     : e.kind === "return_form_removed"
-                                      ? "Signed form file removed"
+                                      ? "Proof of return file removed"
                                       : "Cancelled"}
               </p>
               <p className="text-slate-700">{e.kind === "parcels_edited" || e.kind === "return_requested" || e.kind === "return_request_cancelled" || e.kind === "return_form_added" || e.kind === "return_form_removed" ? e.reason : `Reason: ${e.reason}`}</p>

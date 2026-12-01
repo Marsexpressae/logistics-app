@@ -86,11 +86,11 @@ export default function ReturnsList({ list, hasAny, empty, canOperate, openRetur
                                 {x.status === "completed" &&
                                   (x.return_form_files?.length ? (
                                     <span className="inline-flex items-center gap-1 text-sm text-green-800">
-                                      <Paperclip className="h-4 w-4" aria-hidden="true" /> Signed form
+                                      <Paperclip className="h-4 w-4" aria-hidden="true" /> Proof of return
                                     </span>
                                   ) : (
                                     <span className="inline-flex items-center gap-1 text-sm text-amber-800">
-                                      <AlertTriangle className="h-4 w-4" aria-hidden="true" /> No signed form
+                                      <AlertTriangle className="h-4 w-4" aria-hidden="true" /> No proof of return
                                     </span>
                                   ))}
                                 {canOperate && (
