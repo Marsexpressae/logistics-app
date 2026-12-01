@@ -6,14 +6,14 @@ import { ChevronDown, ChevronRight, Undo2 } from "lucide-react";
 import { Button, Card, ErrorMessage } from "@/components/ui/form";
 import { confirmAction } from "@/lib/ask";
 import { formatDate, formatDay, kg } from "@/lib/format";
-import { changedCount, pickList, requestLine } from "@/lib/return-requests";
+import { changedCount, pickList, requestLine, requestScope } from "@/lib/return-requests";
 import { supabase } from "@/lib/supabase";
 import type { ReturnRequest } from "@/lib/types";
 import type { StockParcel } from "./types";
 
 /**
- * Return requests from the office, waiting for the warehouse. Each one opens into a pick list of the parcels still in the warehouse,
- * with where they sit. Prepare return makes the return form for exactly those parcels (and closes the request).
+ * Return requests (the Requested filter), waiting for the warehouse. Each one opens into a pick list of the packages still in the warehouse,
+ * with where they sit. Mark ready makes the return form for exactly those packages (and closes the request).
  */
 export default function ToPrepareList({ requests, parcels, canPrepare, canCancel, onChanged }: {
   requests: ReturnRequest[];
@@ -26,7 +26,6 @@ export default function ToPrepareList({ requests, parcels, canPrepare, canCancel
   const [open, setOpen] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  if (!requests.length) return null;
 
   async function prepare(r: ReturnRequest, ids: string[]) {
     setBusy(r.id);
@@ -51,8 +50,9 @@ export default function ToPrepareList({ requests, parcels, canPrepare, canCancel
   }
 
   return (
-    <Card title="To prepare" id="to-prepare" className="mb-4">
-      <p className="mb-3 text-sm text-slate-600">The office asked for these parcels back. Open one to see which parcels to pull and where they are.</p>
+    <Card title="Return requested" id="to-prepare" className="mb-4">
+      <p className="mb-3 text-sm text-slate-600">Someone asked for these packages back. Open one to see which packages to find and where they are.</p>
+      {!requests.length && <p className="text-sm text-slate-700">No return requests waiting.</p>}
       <ErrorMessage message={error} />
       <ul className="space-y-3">
         {requests.map((r) => {
@@ -71,7 +71,7 @@ export default function ToPrepareList({ requests, parcels, canPrepare, canCancel
                 <span className="min-w-0">
                   <span className="block font-mono text-base font-semibold">{requestLine(r)}</span>
                   <span className="block text-sm text-slate-700">
-                    {r.needed_by ? `Needed by ${formatDay(r.needed_by)} · ` : ""}
+                    {requestScope(r)} · {r.needed_by ? `Needed by ${formatDay(r.needed_by)} · ` : ""}
                     Asked by {r.requested_by_name ?? "a colleague"}, {formatDate(r.requested_at)}
                   </span>
                   {r.note && <span className="block text-base text-slate-800">{r.note}</span>}
@@ -86,7 +86,9 @@ export default function ToPrepareList({ requests, parcels, canPrepare, canCancel
                     </p>
                   )}
                   {list.length === 0 ? (
-                    <p className="text-sm text-slate-700">Nothing left to return.</p>
+                    <p className="text-sm text-slate-700">
+                      {r.parcel_ids?.length ? "Nothing left to return." : "The packages are not in the warehouse yet. They show here once they are received."}
+                    </p>
                   ) : (
                     <ul className="divide-y divide-slate-100">
                       {list.map((p) => (
@@ -108,7 +110,7 @@ export default function ToPrepareList({ requests, parcels, canPrepare, canCancel
                   <div className="flex flex-col gap-2 sm:flex-row">
                     {canPrepare && list.length > 0 && (
                       <Button onClick={() => prepare(r, list.map((p) => p.id))} disabled={busy === r.id}>
-                        <Undo2 className="h-5 w-5" aria-hidden="true" /> Prepare return
+                        <Undo2 className="h-5 w-5" aria-hidden="true" /> Mark ready
                       </Button>
                     )}
                     {canCancel && (

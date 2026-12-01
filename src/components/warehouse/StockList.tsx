@@ -29,13 +29,13 @@ export type StockListProps = {
   toggleGroup: (list: StockParcel[]) => void;
   canOperate: boolean;
   canMove: boolean; // move parcels and set their position
-  canPrepareReturn: boolean;
+  canRequestReturn: boolean;
   canMerge: boolean; // two or more parcels of one invoice are ticked
   canSplit: boolean; // exactly one parcel is ticked
   onEdit: (mode: "merge" | "split") => void;
   oneBooking: boolean;
   busy: boolean;
-  prepareReturn: () => void;
+  requestReturn: () => void;
   moveTo: string;
   setMoveTo: (v: string) => void;
   moveSelected: () => void;
@@ -47,7 +47,7 @@ export type StockListProps = {
 /** The parcels in stock (Unpacked and Packed tabs): one group per invoice, with the selection bar for returning and moving. */
 export default function StockList({
   list, empty, warehouses, filter, setFilter, q, groupLimit, setGroupLimit, open, toggleOpen, picked, setPicked, toggle, toggleGroup,
-  canOperate, canMove, canPrepareReturn, canMerge, canSplit, onEdit, oneBooking, busy, prepareReturn, moveTo, setMoveTo, moveSelected, moved, returnError, reload,
+  canOperate, canMove, canRequestReturn, canMerge, canSplit, onEdit, oneBooking, busy, requestReturn, moveTo, setMoveTo, moveSelected, moved, returnError, reload,
 }: StockListProps) {
   const groups = (list: StockParcel[]) => {
     const byBooking = new Map<string, { bookingId: string; invoice: string; code: string; customer: string; parcels: StockParcel[] }>();
@@ -92,12 +92,12 @@ export default function StockList({
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-orange-200 bg-orange-50 px-4 py-3 text-sm">
           <span>
             {picked.length} selected
-            {canPrepareReturn && !oneBooking && <span className="ml-2 text-orange-800">A return form covers one invoice at a time.</span>}
+            {canRequestReturn && !oneBooking && <span className="ml-2 text-orange-800">A return request covers one invoice at a time.</span>}
           </span>
           <span className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
-            {canPrepareReturn && (
-              <Button size="large" onClick={prepareReturn} disabled={busy || !oneBooking}>
-                <Undo2 className="h-6 w-6" /> Return selected
+            {canRequestReturn && (
+              <Button size="large" onClick={requestReturn} disabled={busy || !oneBooking}>
+                <Undo2 className="h-6 w-6" /> Request Return
               </Button>
             )}
             {canMerge && (

@@ -38,7 +38,7 @@ export function Button({ variant = "primary", size, className = "", ...props }: 
 // One icon per status, so it can be recognised without reading.
 const STATUS_ICON: Record<string, LucideIcon> = {
   booked: Clock, collected: PackageCheck, repacked: PackageCheck, at_warehouse: Warehouse, in_warehouse: Warehouse,
-  loaded: Container, in_transit: Truck, ready_for_return: Undo2, returned: CheckCircle2, cancelled: Ban, open: Clock,
+  loaded: Container, in_transit: Truck, ready_for_return: Undo2, returned: CheckCircle2, cancelled: Ban, open: Clock, return_requested: Clock, return_ready: Undo2, return_completed: CheckCircle2,
   completed: CheckCircle2, delivered: CheckCircle2, loading: Container, departed: Truck, arrived: CheckCircle2,
   not_invoiced: FileQuestion, unpaid: CircleDollarSign, partial: CircleDollarSign, paid: CheckCircle2, refund_due: Undo2, credited: FileMinus,
 };

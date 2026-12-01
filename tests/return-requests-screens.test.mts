@@ -11,7 +11,7 @@ test("the Return card needs returns.request, uses the two request functions and 
   assert.ok(code.includes('can("returns.request")'));
   for (const needle of ["request_return", "cancel_return_request", "parcels_for_return_request", "return_requests"]) assert.ok(code.includes(needle), `the card should use ${needle}`);
   assert.equal(/from\("parcels"\)/.test(code), false, "people who may request do not necessarily see the warehouse tables");
-  assert.ok(code.includes("limit(1)"), "only the latest request of the booking is loaded");
+  assert.ok(code.includes("eq(\"status\", \"open\")"), "every open request of the booking is loaded");
 });
 
 test("the Return card follows the project rules: shared date control, no browser dialogs, 44px buttons, readable text, named layers", () => {
@@ -45,7 +45,7 @@ const list = () => read("src/components/warehouse/ToPrepareList.tsx");
 
 test("the To prepare list shows the pick list with places, gates Prepare and Cancel, and says when parcels changed or are gone", () => {
   const code = list();
-  for (const needle of ["pickList", "changedCount", "requestLine", "position", "prepare_return", "cancel_return_request", "To prepare", "Nothing left to return", "Some requested parcels have changed", "Prepare return", "Cancel request"]) {
+  for (const needle of ["pickList", "changedCount", "requestLine", "position", "prepare_return", "cancel_return_request", "Return requested", "Nothing left to return", "Some requested parcels have changed", "Mark ready", "Cancel request"]) {
     assert.ok(code.includes(needle), `the list should use ${needle}`);
   }
   assert.match(code, /canPrepare &&/);
@@ -60,7 +60,8 @@ test("the To prepare list shows the pick list with places, gates Prepare and Can
 
 test("the warehouse page loads open requests, shows the list on the Returns tab and counts them", () => {
   const page = read("src/app/warehouse-inventory/page.tsx");
-  assert.ok(page.includes("ToPrepareList") && page.includes("useReturnRequests"));
+  assert.ok(page.includes("ReturnsTab") && page.includes("useReturnRequests"));
+  assert.ok(read("src/components/warehouse/ReturnsTab.tsx").includes("ToPrepareList"), "the Requested filter shows the request list");
   assert.ok(page.includes('can("returns.prepare")'));
   assert.match(page, /openReturnCount \+/, "the Returns tab count includes the waiting requests");
   const badges = read("src/lib/badges.tsx");

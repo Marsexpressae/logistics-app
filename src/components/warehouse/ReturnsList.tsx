@@ -4,12 +4,14 @@ import Link from "next/link";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Card, StatusBadge } from "@/components/ui/form";
 import { formatDay, kg } from "@/lib/format";
+import { returnStage } from "@/lib/return-requests";
 import type { ReturnForm } from "@/lib/types";
 
 /** The returns, one group per invoice (booking), newest first, with its returns inside. */
-export default function ReturnsList({ list, hasAny, canOperate, openReturns, setOpenReturns }: {
+export default function ReturnsList({ list, hasAny, empty, canOperate, openReturns, setOpenReturns }: {
   list: ReturnForm[];
   hasAny: boolean;
+  empty: string; // what to say when nothing is in this list
   canOperate: boolean;
   openReturns: string[];
   setOpenReturns: (v: string[]) => void;
@@ -34,7 +36,7 @@ export default function ReturnsList({ list, hasAny, canOperate, openReturns, set
     <Card>
       {!list.length ? (
         <p className="text-sm text-slate-500">
-          {hasAny ? "No returns match your search." : "No returns yet. Tick parcels in Unpacked or Packed, then press Return selected."}
+          {hasAny ? "No returns match your search." : empty}
         </p>
       ) : (
         <ul className="divide-y divide-slate-100 text-sm">
@@ -60,7 +62,7 @@ export default function ReturnsList({ list, hasAny, canOperate, openReturns, set
                   </span>
                   <span className="flex shrink-0 items-center gap-2">
                     {statuses.map((s) => (
-                      <StatusBadge large key={s} status={s} />
+                      <StatusBadge large key={s} status={returnStage(s)} />
                     ))}
                     {isOpen ? <ChevronDown className="h-6 w-6 text-slate-600" /> : <ChevronRight className="h-6 w-6 text-slate-600" />}
                   </span>
@@ -80,7 +82,7 @@ export default function ReturnsList({ list, hasAny, canOperate, openReturns, set
                                 </span>
                               </span>
                               <span className="flex shrink-0 items-center justify-between gap-2">
-                                <StatusBadge large status={x.status} />
+                                <StatusBadge large status={returnStage(x.status)} />
                                 {canOperate && (
                                   <span className="flex items-center gap-1 rounded-md border border-brand-600 px-3 py-2 text-base font-semibold text-brand-700">
                                     {x.status === "open" ? "Form" : "View"} <ChevronRight className="h-5 w-5" />

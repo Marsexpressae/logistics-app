@@ -27,3 +27,14 @@ export function requestLine(r: Pick<ReturnRequest, "booking">): string {
   const b = r.booking;
   return b ? `${b.invoice_no ?? b.code} · ${b.sender_name}` : "Booking";
 }
+
+/** A return form's status in the three stage words: open = Return ready, completed = Return completed (cancelled stays as it is). */
+export function returnStage(status: string): string {
+  return status === "open" ? "return_ready" : status === "completed" ? "return_completed" : status;
+}
+
+/** What a request asks for, in words: "2 packages", or "All packages" when it names none. */
+export function requestScope(r: Pick<ReturnRequest, "parcel_ids">): string {
+  const n = r.parcel_ids?.length ?? 0;
+  return n ? `${n} ${n === 1 ? "package" : "packages"}` : "All packages";
+}

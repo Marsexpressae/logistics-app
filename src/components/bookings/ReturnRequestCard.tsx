@@ -10,23 +10,33 @@ import { formatDate, formatDay, kg } from "@/lib/format";
 import { useQuery } from "@/lib/hooks";
 import { usePermissions } from "@/lib/profile-context";
 import { supabase } from "@/lib/supabase";
+import { requestScope } from "@/lib/return-requests";
 import type { ReturnRequest } from "@/lib/types";
 
 type Option = { id: string; barcode: string; description: string | null; weight_kg: number };
 
 /**
- * Ask the warehouse to prepare parcels of this booking for return. Everything is ticked by default; a request for all of them
- * is sent without a parcel list, so it never goes out of date if the warehouse merges or splits parcels meanwhile.
+ * Ask the warehouse to prepare packages of this booking for return. A return applies to packages: one booking can have several open
+ * requests for different packages. Everything not yet requested is ticked by default; a request for all packages of a booking with no other
+ * open request is sent without a parcel list, so it never goes out of date if the warehouse merges or splits parcels meanwhile.
+ * Before the packages are in the warehouse (still to be found), a collected booking can still ask for "all packages".
  * Only people with returns.request see this card. The parcels come from a database function, so they need no warehouse access.
  */
-export default function ReturnRequestCard({ bookingId, onChanged }: { bookingId: string; onChanged?: () => void }) {
+export default function ReturnRequestCard({ bookingId, collected = false, onChanged }: { bookingId: string; collected?: boolean; onChanged?: () => void }) {
   const { can } = usePermissions();
   const allowed = can("returns.request");
   const canOpenReturn = can("returns.prepare") || can("returns.complete");
-  const latest = useQuery<ReturnRequest[]>(
+  const openRequests = useQuery<ReturnRequest[]>(
     () =>
       allowed
-        ? supabase.from("return_requests").select("*, return:returns(code)").eq("booking_id", bookingId).order("requested_at", { ascending: false }).limit(1)
+        ? supabase.from("return_requests").select("*, return:returns(code)").eq("booking_id", bookingId).eq("status", "open").order("requested_at", { ascending: false })
+        : Promise.resolve({ data: [], error: null }),
+    [bookingId, allowed]
+  );
+  const preparedRequests = useQuery<ReturnRequest[]>(
+    () =>
+      allowed
+        ? supabase.from("return_requests").select("*, return:returns(code)").eq("booking_id", bookingId).eq("status", "prepared").order("requested_at", { ascending: false }).limit(3)
         : Promise.resolve({ data: [], error: null }),
     [bookingId, allowed]
   );
@@ -42,15 +52,21 @@ export default function ReturnRequestCard({ bookingId, onChanged }: { bookingId:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!allowed || latest.loading || parcels.loading) return null;
-  const request = latest.data?.[0];
-  const options = parcels.data ?? [];
+  if (!allowed || openRequests.loading || preparedRequests.loading || parcels.loading) return null;
+  const opened = openRequests.data ?? [];
+  const prepared = preparedRequests.data ?? [];
+  // packages already in an open request cannot be asked for twice; a request for "all packages" covers the whole booking
+  const taken = new Set(opened.flatMap((r) => r.parcel_ids ?? []));
+  const coversAll = opened.some((r) => !r.parcel_ids?.length);
+  const options = coversAll ? [] : (parcels.data ?? []).filter((p) => !taken.has(p.id));
   const ticked = options.filter((p) => !unticked.includes(p.id));
-  const isOpen = request?.status === "open";
-  if (!isOpen && request?.status !== "prepared" && !options.length) return null;
+  // nothing in the warehouse yet: a collected booking can still ask for all its packages, to be found
+  const canAskAll = !options.length && !opened.length && collected && !(parcels.data ?? []).length;
+  if (!opened.length && !prepared.length && !options.length && !canAskAll) return null;
 
   const reload = () => {
-    latest.reload();
+    openRequests.reload();
+    preparedRequests.reload();
     parcels.reload();
     onChanged?.();
   };
@@ -58,7 +74,7 @@ export default function ReturnRequestCard({ bookingId, onChanged }: { bookingId:
   async function send() {
     setBusy(true);
     setError(null);
-    const all = ticked.length === options.length;
+    const all = canAskAll || (!opened.length && ticked.length === options.length);
     const { error } = await supabase.rpc("request_return", {
       p_booking_id: bookingId,
       p_note: note.trim() || null,
@@ -74,8 +90,7 @@ export default function ReturnRequestCard({ bookingId, onChanged }: { bookingId:
     reload();
   }
 
-  async function cancel() {
-    if (!request) return;
+  async function cancel(request: ReturnRequest) {
     if (!(await confirmAction({ title: "Cancel this return request?", message: "The warehouse will be told.", confirmLabel: "Cancel request", danger: true }))) return;
     setBusy(true);
     setError(null);
@@ -87,43 +102,44 @@ export default function ReturnRequestCard({ bookingId, onChanged }: { bookingId:
 
   return (
     <Card title="Return" id="return-request">
-      <ErrorMessage message={latest.error ?? parcels.error} />
-      {isOpen && request ? (
-        <div className="space-y-2 text-sm text-slate-800">
-          <p className="font-medium text-slate-900">
-            Return requested by {request.requested_by_name ?? "a colleague"} on {formatDate(request.requested_at)}
-          </p>
-          {request.needed_by && <p>Needed by {formatDay(request.needed_by)}</p>}
-          {request.note && <p>{request.note}</p>}
-          <p className="text-slate-600">{request.parcel_ids?.length ? `${request.parcel_ids.length} parcel${request.parcel_ids.length === 1 ? "" : "s"} asked for.` : "Every parcel in the warehouse."}</p>
-          <ErrorMessage message={error} />
-          <Button variant="secondary" onClick={cancel} disabled={busy}>
-            Cancel request
-          </Button>
-        </div>
-      ) : (
-        <div className="space-y-3 text-sm text-slate-800">
-          {request?.status === "prepared" && (
-            <p>
-              Prepared as{" "}
-              {request.return_id && request.return?.code && canOpenReturn ? (
-                <Link href={`/warehouse-inventory/returns/${request.return_id}`} className="font-mono font-medium text-brand-700 underline underline-offset-2">
-                  {request.return.code}
-                </Link>
-              ) : (
-                <span className="font-mono font-medium">{request?.return?.code ?? "a return form"}</span>
-              )}
-              .
+      <ErrorMessage message={openRequests.error ?? preparedRequests.error ?? parcels.error} />
+      <div className="space-y-3 text-sm text-slate-800">
+        {opened.map((request) => (
+          <div key={request.id} className="space-y-1 rounded-md border border-slate-200 p-3">
+            <p className="font-medium text-slate-900">
+              Return requested by {request.requested_by_name ?? "a colleague"} on {formatDate(request.requested_at)}
             </p>
-          )}
-          {options.length > 0 && !open && (
-            <Button variant="secondary" onClick={() => setOpen(true)}>
-              <Undo2 className="h-5 w-5" aria-hidden="true" /> Request return
+            {request.needed_by && <p>Needed by {formatDay(request.needed_by)}</p>}
+            {request.note && <p>{request.note}</p>}
+            <p className="text-slate-600">{requestScope(request)} asked for.</p>
+            <Button variant="secondary" onClick={() => cancel(request)} disabled={busy}>
+              Cancel request
             </Button>
-          )}
+          </div>
+        ))}
+        {!open && <ErrorMessage message={error} />}
+        {prepared.map((request) => (
+          <p key={request.id}>
+            Prepared as{" "}
+            {request.return_id && request.return?.code && canOpenReturn ? (
+              <Link href={`/warehouse-inventory/returns/${request.return_id}`} className="font-mono font-medium text-brand-700 underline underline-offset-2">
+                {request.return.code}
+              </Link>
+            ) : (
+              <span className="font-mono font-medium">{request.return?.code ?? "a return form"}</span>
+            )}
+            .
+          </p>
+        ))}
+        {(options.length > 0 || canAskAll) && !open && (
+          <Button variant="secondary" onClick={() => setOpen(true)}>
+            <Undo2 className="h-5 w-5" aria-hidden="true" /> Request return
+          </Button>
+        )}
           {open && (
             <div className="space-y-3">
-              <fieldset>
+              {canAskAll && <p>All packages of this booking. They are not in the warehouse yet; the warehouse finds them once they arrive.</p>}
+              <fieldset className={options.length ? "" : "hidden"}>
                 <legend className="mb-1 text-sm font-medium text-slate-700">Parcels to return</legend>
                 <ul className="divide-y divide-slate-100">
                   {options.map((p) => (
@@ -153,7 +169,7 @@ export default function ReturnRequestCard({ bookingId, onChanged }: { bookingId:
               </label>
               <ErrorMessage message={error} />
               <div className="flex flex-wrap gap-2">
-                <Button onClick={send} disabled={busy || ticked.length === 0}>
+                <Button onClick={send} disabled={busy || (!canAskAll && ticked.length === 0)}>
                   {busy ? "Sending…" : "Send request"}
                 </Button>
                 <Button variant="secondary" onClick={() => setOpen(false)} disabled={busy}>
@@ -162,8 +178,7 @@ export default function ReturnRequestCard({ bookingId, onChanged }: { bookingId:
               </div>
             </div>
           )}
-        </div>
-      )}
+      </div>
     </Card>
   );
 }

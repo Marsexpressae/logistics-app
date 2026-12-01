@@ -850,7 +850,7 @@ const RPC: Record<string, (a: any) => { data: any; error: { message: string } | 
     return { data: null, error: null };
   },
 
-  // Same rules as prepare_return() in migration 0067: it also closes the booking's open return request.
+  // Same rules as prepare_return() in migration 0070: it also closes the booking's open return requests that the form covers.
   prepare_return({ p_booking_id, p_parcel_ids }) {
     if (!mockCan("returns.prepare")) return noPermission();
     const d = db();
@@ -862,8 +862,7 @@ const RPC: Record<string, (a: any) => { data: any; error: { message: string } | 
       created_at: now(), completed_at: null, completed_by_name: null, received_by_name: null };
     d.returns.push(row);
     ps.forEach((p) => { p.return_id = row.id; setParcelStatus(p, "ready_for_return"); });
-    const req = d.return_requests.find((r) => r.booking_id === p_booking_id && r.status === "open");
-    if (req) {
+    for (const req of d.return_requests.filter((r) => r.booking_id === p_booking_id && r.status === "open" && (!r.parcel_ids || r.parcel_ids.some((x: string) => p_parcel_ids.includes(x))))) {
       Object.assign(req, { status: "prepared", return_id: row.id, closed_at: now(), closed_by_name: personName() });
       const b = d.bookings.find((x) => x.id === p_booking_id);
       if (req.requested_by && req.requested_by !== currentUserId && d.profiles.some((pr) => pr.id === req.requested_by && pr.active)) {
@@ -875,7 +874,7 @@ const RPC: Record<string, (a: any) => { data: any; error: { message: string } | 
     return { data: row.id, error: null };
   },
 
-  // Return requests: the same checks, messages and order as request_return() in migration 0067.
+  // Return requests: the same checks, messages and order as request_return() in migration 0070 (several open requests per booking, by package).
   request_return({ p_booking_id, p_note = null, p_needed_by = null, p_parcel_ids = null }) {
     if (!mockCan("returns.request")) return noPermission();
     const d = db();
@@ -883,12 +882,14 @@ const RPC: Record<string, (a: any) => { data: any; error: { message: string } | 
     if (!b) return fail("Booking not found");
     if (b.status === "cancelled") return fail("A cancelled booking cannot have a return request");
     if (p_needed_by && p_needed_by < dubaiDay(now())) return fail("The needed-by date cannot be in the past");
-    if (d.return_requests.some((r) => r.booking_id === b.id && r.status === "open")) return fail("This booking already has an open return request");
     const inWarehouse = d.parcels.filter((p) => p.booking_id === b.id && p.status === "in_warehouse");
     const ids: string[] | null = p_parcel_ids?.length ? [...new Set<string>(p_parcel_ids)] : null;
     if (ids) {
       if (ids.some((id) => !inWarehouse.some((p) => p.id === id))) return fail("Choose parcels of this booking that are in the warehouse");
-    } else if (!inWarehouse.length) return fail("This booking has no parcels in the warehouse");
+    } else if (b.status === "booked") return fail("This booking has not been collected yet");
+    // no two open requests for the same package; a request naming no packages covers the whole booking
+    if (d.return_requests.some((r) => r.booking_id === b.id && r.status === "open" && (!ids || !r.parcel_ids || r.parcel_ids.some((x: string) => ids.includes(x)))))
+      return fail("This booking already has an open return request for those packages");
 
     const note = String(p_note ?? "").trim() || null;
     const needed = p_needed_by ? `Needed by ${new Date(`${p_needed_by}T00:00:00Z`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" })}` : null;

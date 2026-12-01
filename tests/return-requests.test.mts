@@ -40,7 +40,7 @@ test("mock: only people with returns.request can raise a request, with checked i
   assert.match((await ask(booking.id)).error?.message ?? "", /already has an open return request/);
 
   const bare = (await c.from("bookings").insert({ sender_name: "X", sender_phone: "+971501112233", pickup_area: "Dubai", pickup_address: "S", pickup_date: "2026-10-05" }).select("*").single()).data as R;
-  assert.match((await ask(bare.id)).error?.message ?? "", /no parcels in the warehouse/);
+  assert.match((await ask(bare.id)).error?.message ?? "", /has not been collected yet/);
   await c.from("bookings").update({ status: "cancelled", cancellation_reason: "test" }).eq("id", bare.id);
   assert.match((await ask(bare.id)).error?.message ?? "", /cancelled booking cannot have a return request/);
   assert.match((await ask("nope")).error?.message ?? "", /Booking not found/);

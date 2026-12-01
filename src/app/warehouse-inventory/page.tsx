@@ -19,8 +19,7 @@ import type { Booking, ReturnForm, Warehouse } from "@/lib/types";
 import { TABS, type StockParcel, type Tab } from "@/components/warehouse/types";
 import StockList from "@/components/warehouse/StockList";
 import IntakeList from "@/components/warehouse/IntakeList";
-import ReturnsList from "@/components/warehouse/ReturnsList";
-import ToPrepareList from "@/components/warehouse/ToPrepareList";
+import ReturnsTab from "@/components/warehouse/ReturnsTab";
 import { useReturnRequests } from "@/components/warehouse/useReturnRequests";
 import ParcelEditPanel, { type EditMode } from "@/components/warehouse/ParcelEditPanel";
 
@@ -62,7 +61,8 @@ function WarehouseContent() {
   const canReceive = can("warehouse.receive");
   const canEditParcels = can("parcels.edit");
   const canPrepareReturn = can("returns.prepare");
-  const canPick = canMove || canEditParcels || canPrepareReturn; // may tick parcels
+  const canRequestReturn = can("returns.request");
+  const canPick = canMove || canEditParcels || canPrepareReturn || canRequestReturn; // may tick parcels
   const canOpenReturn = canPrepareReturn || can("returns.complete");
 
   const warehouses = useQuery<Warehouse[]>(() => supabase.from("warehouses").select("*").order("code"));
@@ -142,13 +142,16 @@ function WarehouseContent() {
     setPicked(all ? picked.filter((id) => !ids.includes(id)) : [...new Set([...picked, ...ids])]);
   };
 
-  async function prepareReturn() {
+  // Asks for the ticked packages back: it shows under Returns > Requested until the warehouse marks them ready.
+  async function requestReturn() {
     setBusy(true);
     setReturnError(null);
-    const { data, error } = await supabase.rpc("prepare_return", { p_booking_id: [...pickedBookings][0], p_parcel_ids: picked });
+    const { error } = await supabase.rpc("request_return", { p_booking_id: [...pickedBookings][0], p_parcel_ids: picked });
     setBusy(false);
     if (error) return setReturnError(error.message);
-    router.push(`/warehouse-inventory/returns/${data}`);
+    setPicked([]);
+    requests.reload();
+    router.push("/warehouse-inventory?tab=returns");
   }
 
   // Move the ticked packages to another place. They can belong to different invoices; each move goes to one place.
@@ -168,7 +171,7 @@ function WarehouseContent() {
 
   const stockProps = {
     warehouses: warehouses.data ?? [], filter, setFilter, q, groupLimit, setGroupLimit, open, toggleOpen, picked, setPicked, toggle, toggleGroup,
-    canOperate: canPick, canMove, canPrepareReturn, canMerge: canEditParcels && canMerge, canSplit: canEditParcels && canSplit, onEdit: startEdit, oneBooking, busy, prepareReturn, moveTo, setMoveTo, moveSelected, moved, returnError, reload: parcels.reload,
+    canOperate: canPick, canMove, canRequestReturn, canMerge: canEditParcels && canMerge, canSplit: canEditParcels && canSplit, onEdit: startEdit, oneBooking, busy, requestReturn, moveTo, setMoveTo, moveSelected, moved, returnError, reload: parcels.reload,
   };
 
   return (
@@ -254,20 +257,21 @@ function WarehouseContent() {
       {tab === "packed" && <StockList {...stockProps} list={packed} empty="Nothing has been repacked yet." />}
 
       {tab === "returns" && (
-        <>
-          <ToPrepareList
-            requests={requestList}
-            parcels={stock}
-            canPrepare={canPrepareReturn}
-            canCancel={canPrepareReturn}
-            onChanged={() => {
-              requests.reload();
-              parcels.reload();
-              returns.reload();
-            }}
-          />
-          <ReturnsList list={returnList} hasAny={!!returns.data?.length} canOperate={canOpenReturn} openReturns={openReturns} setOpenReturns={setOpenReturns} />
-        </>
+        <ReturnsTab
+          requests={requestList}
+          returns={returnList}
+          hasAny={!!returns.data?.length}
+          parcels={stock}
+          canPrepare={canPrepareReturn}
+          canOpenReturn={canOpenReturn}
+          onChanged={() => {
+            requests.reload();
+            parcels.reload();
+            returns.reload();
+          }}
+          openReturns={openReturns}
+          setOpenReturns={setOpenReturns}
+        />
       )}
       </div>
       </div>

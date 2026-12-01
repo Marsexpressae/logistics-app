@@ -11,6 +11,7 @@ import { formatDay, kg, round2 } from "@/lib/format";
 import { useQuery } from "@/lib/hooks";
 import { formatPhone } from "@/lib/phone";
 import ShareButton from "@/components/ui/ShareButton";
+import { returnStage } from "@/lib/return-requests";
 import { usePermissions } from "@/lib/profile-context";
 import { supabase } from "@/lib/supabase";
 import type { ReturnForm } from "@/lib/types";
@@ -105,7 +106,7 @@ export default function ReturnFormPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <BackLink href="/warehouse-inventory">Warehouse</BackLink>
         <span className="flex flex-wrap items-center gap-2">
-          <StatusBadge large status={r.status} />
+          <StatusBadge large status={returnStage(r.status)} />
           {canManage && (
             <>
               {r.status !== "cancelled" && (
