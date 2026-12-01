@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent } from "react";
-import { Camera, FileText, Image as ImageIcon, Plus, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { Camera, Download, FileText, Image as ImageIcon, Plus, Trash2, Upload } from "lucide-react";
 import { Button, Card, ErrorMessage } from "@/components/ui/form";
 import { confirmAction } from "@/lib/ask";
 import { formatDate } from "@/lib/format";
@@ -18,6 +18,7 @@ const STORE = "return-forms";
 /**
  * The signed return form: a photo or scan of the form the customer signed, added once the return is completed (up to 5 files, photos or PDF).
  * Photos are shrunk first, like the ID photos. People who hand over (canUpload) add files; managers (canRemove) can remove one.
+ * Files come in three ways, all through addFiles (one set of checks): the button, Ctrl+V (a copied file or a screenshot) and drag and drop.
  * The files sit in a private store: each one opens through a link that expires after 10 minutes.
  */
 export default function SignedFormCard({ returnId, canUpload, canRemove }: { returnId: string; canUpload: boolean; canRemove: boolean }) {
@@ -34,16 +35,24 @@ export default function SignedFormCard({ returnId, canUpload, canRemove }: { ret
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   const list = files.data ?? [];
   const room = MAX_FILES - list.length;
+  const mayAdd = canUpload && room > 0;
 
-  async function onPick(e: ChangeEvent<HTMLInputElement>) {
+  function onPick(e: ChangeEvent<HTMLInputElement>) {
     const picked = Array.from(e.target.files ?? []);
     e.target.value = "";
-    if (!picked.length) return;
+    void addFiles(picked, false);
+  }
+
+  async function addFiles(picked: File[], fromClipboard: boolean) {
+    if (!picked.length || busy || !mayAdd) return;
     if (picked.length > room) return setError(`A return can hold up to ${MAX_FILES} files. You can add ${room} more.`);
     setBusy(true);
     setError(null);
+    setNote(null);
     for (const file of picked) {
       const pdf = file.type === "application/pdf";
       if (!pdf && !file.type.startsWith("image/")) {
@@ -67,12 +76,47 @@ export default function SignedFormCard({ returnId, canUpload, canRemove }: { ret
         }
       } catch (err) {
         setError(`The file could not be saved: ${(err as Error).message}`);
-        break;
+        return setBusy(false);
       }
     }
     setBusy(false);
+    if (fromClipboard) setNote("Added from the clipboard");
     files.reload();
   }
+
+  // Ctrl+V anywhere on the page adds a copied file or screenshot, unless the person is typing in a box or a dialog is open.
+  const paste = useRef<(e: ClipboardEvent) => void>(() => {});
+  useEffect(() => {
+    paste.current = (e) => {
+      const el = e.target as HTMLElement | null;
+      const typing = !!el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
+      const got = Array.from(e.clipboardData?.files ?? []);
+      if (!got.length || typing || document.querySelector("dialog[open]") || !mayAdd) return;
+      e.preventDefault();
+      void addFiles(got, true);
+    };
+  });
+  useEffect(() => {
+    const listener = (e: ClipboardEvent) => paste.current(e);
+    document.addEventListener("paste", listener);
+    return () => document.removeEventListener("paste", listener);
+  }, []);
+
+  const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer.types).includes("Files");
+  const onDragOver = (e: DragEvent) => {
+    if (!mayAdd || !hasFiles(e)) return;
+    e.preventDefault();
+    setDragging(true);
+  };
+  const onDragLeave = (e: DragEvent) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+  };
+  const onDrop = (e: DragEvent) => {
+    if (!mayAdd || !hasFiles(e)) return;
+    e.preventDefault();
+    setDragging(false);
+    void addFiles(Array.from(e.dataTransfer.files), false);
+  };
 
   async function remove(f: FormFile) {
     if (!(await confirmAction({ title: "Remove this file?", message: "The file is deleted and the removal is recorded on the booking.", confirmLabel: "Remove file", danger: true }))) return;
@@ -86,7 +130,8 @@ export default function SignedFormCard({ returnId, canUpload, canRemove }: { ret
   }
 
   return (
-    <Card className="print:hidden">
+    <div onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop} className="print:hidden">
+    <Card>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold text-slate-900">Signed form</h2>
         <span className={`rounded-full px-3 py-1 text-sm font-medium ${list.length ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"}`}>
@@ -94,7 +139,12 @@ export default function SignedFormCard({ returnId, canUpload, canRemove }: { ret
         </span>
       </div>
       <ErrorMessage message={files.error ?? urls.error ?? error} />
-      {!list.length && <p className="mb-3 text-sm text-slate-700">{canUpload ? "Take a photo of the signed form or upload a scan. Photos and PDFs, up to 5 files." : "Nobody has added the signed form yet."}</p>}
+      {note && (
+        <p role="status" className="mb-3 text-sm text-green-800">
+          {note}
+        </p>
+      )}
+      {!list.length && !canUpload && <p className="mb-3 text-sm text-slate-700">Nobody has added the signed form yet.</p>}
       {list.length > 0 && (
         <ul className="mb-3 divide-y divide-slate-100">
           {list.map((f, i) => {
@@ -127,16 +177,35 @@ export default function SignedFormCard({ returnId, canUpload, canRemove }: { ret
           })}
         </ul>
       )}
-      {canUpload && room > 0 && (
-        <>
-          <input ref={input} type="file" multiple hidden accept="image/jpeg,image/png,image/webp,application/pdf" onChange={onPick} />
-          <Button size={list.length ? undefined : "large"} variant={list.length ? "secondary" : "primary"} onClick={() => input.current?.click()} disabled={busy}>
-            {list.length ? <Plus className="h-5 w-5" aria-hidden="true" /> : <Camera className="h-6 w-6" aria-hidden="true" />}
-            {busy ? "Saving…" : list.length ? "Add another page" : "Take photo or upload"}
-          </Button>
-        </>
+      {mayAdd && (
+        <div
+          className={`flex flex-col items-center gap-2 rounded-xl border-dashed p-4 text-center coarse:border-0 coarse:p-0 ${
+            dragging ? "border-2 border-blue-600 bg-blue-50 py-7" : "border-2 border-slate-300"
+          }`}
+        >
+          {dragging ? (
+            <>
+              <Download className="h-7 w-7 text-blue-700" aria-hidden="true" />
+              <p className="text-base font-medium text-blue-800">Drop the file to add it</p>
+            </>
+          ) : (
+            <>
+              {!list.length && <Upload className="h-7 w-7 text-slate-500 coarse:hidden" aria-hidden="true" />}
+              <p className="text-base font-medium text-slate-900 coarse:hidden">
+                {list.length ? "Drop or paste another page here, or" : "Drag the signed form here, or press Ctrl+V to paste it"}
+              </p>
+              {!list.length && <p className="text-sm text-slate-700">Photos and PDFs, up to 5 files.</p>}
+              <input ref={input} type="file" multiple hidden accept="image/jpeg,image/png,image/webp,application/pdf" onChange={onPick} />
+              <Button size={list.length ? undefined : "large"} variant={list.length ? "secondary" : "primary"} onClick={() => input.current?.click()} disabled={busy}>
+                {list.length ? <Plus className="h-5 w-5" aria-hidden="true" /> : <Camera className="h-6 w-6" aria-hidden="true" />}
+                {busy ? "Saving…" : list.length ? "Add another page" : "Take photo or upload"}
+              </Button>
+            </>
+          )}
+        </div>
       )}
       {canUpload && room <= 0 && <p className="text-sm text-slate-700">All {MAX_FILES} files are added.</p>}
     </Card>
+    </div>
   );
 }

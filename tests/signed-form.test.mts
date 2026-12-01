@@ -112,3 +112,19 @@ test("migration 0071 adds the private store, the list and two functions with a f
   assert.match(sql, />= 5/);
   assert.equal(/drop table|drop function|alter table (?!booking_events|return_form_files)/i.test(sql), false);
 });
+
+test("the Signed form card also takes a pasted file (Ctrl+V) and a dragged file, with the same checks as the button", () => {
+  const code = card();
+  assert.match(code, /addEventListener\("paste"/, "a paste listener on the page");
+  assert.ok(code.includes("clipboardData"));
+  for (const needle of ["onDragOver", "onDragLeave", "onDrop", "dataTransfer", "Drag the signed form here, or press Ctrl+V to paste it", "Drop the file to add it", "Added from the clipboard", "Drop or paste another page here, or"]) {
+    assert.ok(code.includes(needle), `the card should use ${needle}`);
+  }
+  // typing in a box, or an open dialog, must not swallow a paste
+  assert.ok(code.includes("isContentEditable") && code.includes('"INPUT"') && code.includes('"TEXTAREA"'));
+  assert.ok(code.includes("dialog[open]"));
+  // every way in goes through the one function that checks type, size and the limit of 5
+  assert.equal((code.match(/storage\.from\(STORE\)\.upload/g) ?? []).length, 1, "one upload path");
+  assert.match(code, /canUpload && room > 0/, "only people who may upload, and only while there is room");
+  assert.match(code, /coarse:hidden/, "the paste and drag hint is left out on phones");
+});
