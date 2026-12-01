@@ -2248,7 +2248,6 @@ test("return requests by package: preparing a form closes only the requests it c
 
 test("signed return form: files can be added to a completed return only, up to 5, by people who hand over; managers remove them", { skip }, async () => {
   await inTransaction(async (db) => {
-    await db.owner(readFileSync("supabase/migrations/0071_return_form_files.sql", "utf8")); // TEMP until applied
     const { booking, parcelIds } = await receivedBooking(db);
     const preparer = await db.person(["returns.prepare", "warehouse.view"], "sf-preparer");
     const completer = await db.person(["returns.complete", "warehouse.view"], "sf-completer");
