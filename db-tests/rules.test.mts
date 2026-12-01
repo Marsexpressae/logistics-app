@@ -2245,3 +2245,54 @@ test("return requests by package: preparing a form closes only the requests it c
     assert.equal((await mailOf(db, office)).filter((m) => m.kind === "return_prepared").length, 1); // one alert, for the request that was done
   });
 });
+
+test("signed return form: files can be added to a completed return only, up to 5, by people who hand over; managers remove them", { skip }, async () => {
+  await inTransaction(async (db) => {
+    await db.owner(readFileSync("supabase/migrations/0071_return_form_files.sql", "utf8")); // TEMP until applied
+    const { booking, parcelIds } = await receivedBooking(db);
+    const preparer = await db.person(["returns.prepare", "warehouse.view"], "sf-preparer");
+    const completer = await db.person(["returns.complete", "warehouse.view"], "sf-completer");
+    const manager = await db.person(["returns.manage", "warehouse.view"], "sf-manager");
+    const nobody = await db.person(["bookings.view"], "sf-nobody");
+    const ret = (await db.as(preparer, "select prepare_return($1, $2::uuid[]) id", [booking, [parcelIds[0]]]))[0].id as string;
+    const stored = async (name: string) => {
+      const path = `${ret}/${name}`;
+      await db.owner("insert into storage.objects (bucket_id, name) values ('return-forms', $1)", [path]);
+      return path;
+    };
+    const add = (who: string, path: string, type = "image/jpeg") => db.as(who, "select add_return_form_file($1, $2, 'scan', $3) id", [ret, path, type]);
+
+    assert.match((await db.error(() => add(completer, `${ret}/a.jpg`))) ?? "", /once the return is completed/); // still open
+    await db.as(completer, "select complete_return($1, 'Ali')", [ret]);
+
+    const first = await stored("a.jpg");
+    assert.match((await db.error(() => add(nobody, first))) ?? "", /permission/i);
+    assert.match((await db.error(() => add(preparer, first))) ?? "", /permission/i); // preparing is not handing over
+    assert.match((await db.error(() => add(completer, `${randomUuid()}/a.jpg`))) ?? "", /does not belong to this return/);
+    assert.match((await db.error(() => add(completer, `${ret}/missing.jpg`))) ?? "", /was not uploaded/);
+    assert.match((await db.error(() => add(completer, first, "text/html"))) ?? "", /photos and PDF/);
+    const fileId = (await add(completer, first))[0].id as string;
+    assert.ok(fileId);
+    assert.equal((await db.owner("select count(*)::int n from booking_events where booking_id = $1 and kind = 'return_form_added'", [booking]))[0].n, 1);
+
+    // visible to warehouse people, not to others
+    assert.equal((await db.as(completer, "select count(*)::int n from return_form_files where return_id = $1", [ret]))[0].n, 1);
+    assert.equal((await db.as(nobody, "select count(*)::int n from return_form_files where return_id = $1", [ret]))[0].n, 0);
+
+    // up to 5
+    for (const name of ["b.pdf", "c.jpg", "d.jpg", "e.jpg"]) await add(completer, await stored(name), name.endsWith("pdf") ? "application/pdf" : "image/jpeg");
+    const sixth = await stored("f.jpg");
+    assert.match((await db.error(() => add(completer, sixth))) ?? "", /up to 5/);
+    assert.equal((await db.owner("select count(*)::int n from return_form_files where return_id = $1", [ret]))[0].n, 5);
+
+    // the table is read only for browser roles
+    assert.match((await db.error(() => db.as(completer, "delete from return_form_files where id = $1", [fileId]))) ?? "", /permission denied/);
+
+    // managers remove a file, and get its path back to delete the stored copy
+    assert.match((await db.error(() => db.as(completer, "select remove_return_form_file($1)", [fileId]))) ?? "", /permission/i);
+    assert.equal((await db.as(manager, "select remove_return_form_file($1) p", [fileId]))[0].p, first);
+    assert.equal((await db.owner("select count(*)::int n from return_form_files where return_id = $1", [ret]))[0].n, 4);
+    assert.equal((await db.owner("select count(*)::int n from booking_events where booking_id = $1 and kind = 'return_form_removed'", [booking]))[0].n, 1);
+    assert.match((await db.error(() => db.as(manager, "select remove_return_form_file($1)", [fileId]))) ?? "", /File not found/);
+  });
+});
