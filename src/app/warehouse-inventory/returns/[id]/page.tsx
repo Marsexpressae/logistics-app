@@ -17,6 +17,7 @@ import { supabase } from "@/lib/supabase";
 import type { ReturnForm } from "@/lib/types";
 import { askText, confirmAction } from "@/lib/ask";
 import BackLink from "@/components/ui/BackLink";
+import SignedFormCard from "@/components/warehouse/SignedFormCard";
 
 export default function ReturnFormPage() {
   const { id } = useParams<{ id: string }>();
@@ -198,6 +199,8 @@ export default function ReturnFormPage() {
           <p className="mt-4 text-center text-xs text-slate-500">Handed over on {formatDay(r.form_date)}</p>
         )}
       </div>
+
+      {r.status === "completed" && <SignedFormCard returnId={id} canUpload={can("returns.complete")} canRemove={can("returns.manage")} />}
 
       {can("refunds.issue") && r.booking_id && r.status !== "cancelled" && (
         <p className="print:hidden">

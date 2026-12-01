@@ -15,6 +15,7 @@ export const TABLE_LABELS: Record<string, string> = {
   warehouses: "Warehouse",
   returns: "Return",
   return_requests: "Return request",
+  return_form_files: "Signed return form",
   deletion_reason: "Booking deleted",
 };
 

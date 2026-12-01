@@ -15,10 +15,10 @@ type Db = {
   drivers: Row[]; warehouses: Row[]; bookings: Row[]; booking_items: Row[]; payments: Row[];
   containers: Row[]; parcels: Row[]; parcel_events: Row[]; profiles: Row[]; audit_log: Row[]; roles: Row[]; permissions: Row[]; role_permissions: Row[];
   credit_notes: Row[]; credit_note_lines: Row[]; refunds: Row[];
-  booking_events: Row[]; notifications: Row[]; app_settings: Row[]; returns: Row[]; return_requests: Row[]; booking_notes: Row[]; client_errors: Row[]; number_series: Row[]; organization: Row[]; customers: Row[]; booking_contacts: Row[]; customer_notes: Row[]; customer_receivers: Row[]; id_documents: Row[];
+  booking_events: Row[]; notifications: Row[]; app_settings: Row[]; returns: Row[]; return_requests: Row[]; return_form_files: Row[]; booking_notes: Row[]; client_errors: Row[]; number_series: Row[]; organization: Row[]; customers: Row[]; booking_contacts: Row[]; customer_notes: Row[]; customer_receivers: Row[]; id_documents: Row[];
 };
 
-const STORAGE_KEY = "logistics-mock-db-v42";
+const STORAGE_KEY = "logistics-mock-db-v43";
 const AUTH_KEY = "logistics-mock-signed-out";
 
 const uid = () => crypto.randomUUID();
@@ -168,6 +168,7 @@ function seed(): Db {
     booking_events: [],
     returns: [],
     return_requests: [],
+    return_form_files: [],
     credit_notes: [], credit_note_lines: [], refunds: [],
     booking_notes: [],
     client_errors: [],
@@ -334,6 +335,7 @@ const RELATIONS: Record<string, { fk: string; kind: "one" | "many"; from?: strin
   "booking_contacts.customers": { kind: "one", fk: "customer_id" },
   "booking_contacts.bookings": { kind: "one", fk: "booking_id" },
   "returns.parcels": { kind: "many", fk: "return_id" },
+  "returns.return_form_files": { kind: "many", fk: "return_id" },
   "return_requests.bookings": { kind: "one", fk: "booking_id" },
   "return_requests.returns": { kind: "one", fk: "return_id" },
   "credit_notes.credit_note_lines": { kind: "many", fk: "credit_note_id" },
@@ -946,6 +948,38 @@ const RPC: Record<string, (a: any) => { data: any; error: { message: string } | 
     return { data: null, error: null };
   },
 
+  // Migration 0071: a photo or scan of the signed form on a completed return (up to 5). Sample data keeps the files only in this browser tab.
+  add_return_form_file({ p_return_id, p_path, p_file_name, p_content_type }) {
+    if (!mockCan("returns.complete")) return noPermission();
+    const d = db();
+    const r = d.returns.find((x) => x.id === p_return_id);
+    if (!r) return fail("Return not found");
+    if (r.status !== "completed") return fail("The signed form can be added once the return is completed");
+    if (!String(p_path ?? "").startsWith(`${p_return_id}/`)) return fail("That file does not belong to this return");
+    if (!["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(p_content_type)) return fail("Only photos and PDF files can be added");
+    if (d.return_form_files.filter((f) => f.return_id === r.id).length >= 5) return fail("A return can hold up to 5 signed form files");
+    const shown = String(p_file_name ?? "").trim().slice(0, 120) || null;
+    const row = { id: uid(), return_id: r.id, path: p_path, file_name: shown, content_type: p_content_type, uploaded_by: currentUserId, uploaded_by_name: personName(), created_at: now() };
+    d.return_form_files.push(row);
+    d.booking_events.push({ id: uid(), booking_id: r.booking_id, kind: "return_form_added", reason: `${r.code}: signed form added${shown ? ` (${shown})` : ""}`,
+      old_date: null, new_date: null, actor_name: personName(), created_at: now() });
+    save();
+    return { data: row.id, error: null };
+  },
+
+  remove_return_form_file({ p_id }) {
+    if (!mockCan("returns.manage")) return noPermission();
+    const d = db();
+    const f = d.return_form_files.find((x) => x.id === p_id);
+    if (!f) return fail("File not found");
+    const r = d.returns.find((x) => x.id === f.return_id)!;
+    d.return_form_files = d.return_form_files.filter((x) => x !== f);
+    d.booking_events.push({ id: uid(), booking_id: r.booking_id, kind: "return_form_removed", reason: `${r.code}: signed form file removed${f.file_name ? ` (${f.file_name})` : ""}`,
+      old_date: null, new_date: null, actor_name: personName(), created_at: now() });
+    save();
+    return { data: f.path, error: null };
+  },
+
   delete_booking({ p_booking_id, p_reason, p_with_payments }) {
     const d = db();
     const b = d.bookings.find((x) => x.id === p_booking_id);
@@ -1021,6 +1055,7 @@ const RPC: Record<string, (a: any) => { data: any; error: { message: string } | 
     d.booking_events.push({ id: uid(), booking_id: r.booking_id, kind: "return_deleted",
       reason: `${r.code} deleted (${back.length} parcel(s) back in the warehouse): ${String(p_reason).trim()}`, old_date: null, new_date: null, actor_name: "You (sample data)", created_at: now() });
     d.returns = d.returns.filter((x) => x !== r);
+    d.return_form_files = d.return_form_files.filter((f) => f.return_id !== r.id);
     save();
     return { data: null, error: null };
   },
@@ -1841,6 +1876,9 @@ const mockStorage = {
   async createSignedUrl(path: string) {
     const f = files.get(path);
     return { data: { signedUrl: f ? URL.createObjectURL(f) : "" }, error: f ? null : { message: "Photo not found (sample data keeps photos only until the page is reloaded)" } };
+  },
+  async createSignedUrls(paths: string[]) {
+    return { data: paths.map((path) => ({ path, signedUrl: files.has(path) ? URL.createObjectURL(files.get(path)!) : "", error: files.has(path) ? null : "not found" })), error: null };
   },
   async remove(paths: string[]) {
     paths.forEach((p) => files.delete(p));

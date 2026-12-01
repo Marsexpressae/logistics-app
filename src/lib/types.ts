@@ -180,7 +180,7 @@ export type PermissionRow = { key: string; group_name: string; label: string; de
 export type BookingEvent = {
   id: string;
   booking_id: string;
-  kind: "rescheduled" | "cancelled" | "loaded_without_payment" | "departed_with_missing" | "returned" | "return_deleted" | "moved" | "parcels_edited" | "return_requested" | "return_request_cancelled";
+  kind: "rescheduled" | "cancelled" | "loaded_without_payment" | "departed_with_missing" | "returned" | "return_deleted" | "moved" | "parcels_edited" | "return_requested" | "return_request_cancelled" | "return_form_added" | "return_form_removed";
   reason: string;
   old_date: string | null;
   new_date: string | null;
@@ -213,6 +213,7 @@ export type ReturnForm = {
   received_by_name: string | null;
   booking?: Pick<Booking, "code" | "invoice_no" | "sender_name" | "sender_phone" | "pickup_address" | "pickup_area"> | null;
   parcels?: Parcel[];
+  return_form_files?: { id: string }[]; // the signed form files (only their ids are loaded for the lists)
 };
 
 /** A request from the office for the warehouse to prepare parcels for return (return_requests table). */

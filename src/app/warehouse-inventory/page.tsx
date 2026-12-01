@@ -75,7 +75,7 @@ function WarehouseContent() {
       .order("barcode")
   );
   const returns = useQuery<ReturnForm[]>(() =>
-    supabase.from("returns").select("*, booking:bookings(code, invoice_no, sender_name), parcels(barcode, weight_kg, description)").order("created_at", { ascending: false }).limit(60)
+    supabase.from("returns").select("*, booking:bookings(code, invoice_no, sender_name), parcels(barcode, weight_kg, description), return_form_files(id)").order("created_at", { ascending: false }).limit(60)
   );
 
   const requests = useReturnRequests(() => parcels.reload());

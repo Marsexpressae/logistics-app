@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronRight, Paperclip } from "lucide-react";
 import { Card, StatusBadge } from "@/components/ui/form";
 import { formatDay, kg } from "@/lib/format";
 import { returnStage } from "@/lib/return-requests";
@@ -83,6 +83,16 @@ export default function ReturnsList({ list, hasAny, empty, canOperate, openRetur
                               </span>
                               <span className="flex shrink-0 items-center justify-between gap-2">
                                 <StatusBadge large status={returnStage(x.status)} />
+                                {x.status === "completed" &&
+                                  (x.return_form_files?.length ? (
+                                    <span className="inline-flex items-center gap-1 text-sm text-green-800">
+                                      <Paperclip className="h-4 w-4" aria-hidden="true" /> Signed form
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 text-sm text-amber-800">
+                                      <AlertTriangle className="h-4 w-4" aria-hidden="true" /> No signed form
+                                    </span>
+                                  ))}
                                 {canOperate && (
                                   <span className="flex items-center gap-1 rounded-md border border-brand-600 px-3 py-2 text-base font-semibold text-brand-700">
                                     {x.status === "open" ? "Form" : "View"} <ChevronRight className="h-5 w-5" />
