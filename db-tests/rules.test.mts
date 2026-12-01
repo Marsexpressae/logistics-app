@@ -2004,6 +2004,7 @@ const mailOf = (db: Db, user: string) => db.owner("select kind, title, body from
 
 test("return requests: only people with returns.request can raise one, with checked input", { skip }, async () => {
   await inTransaction(async (db) => {
+    await db.owner(readFileSync("supabase/migrations/0070_return_requests_by_package.sql", "utf8")); // TEMP until applied
     const { booking, parcelIds } = await receivedBooking(db);
     const other = await receivedBooking(db);
     const office = await db.person(["bookings.view", "returns.request"], "office");
@@ -2016,7 +2017,7 @@ test("return requests: only people with returns.request can raise one, with chec
     assert.match((await db.error(() => ask(db, office, booking))) ?? "", /already has an open return request/);
 
     const bare = await db.booking();
-    assert.match((await db.error(() => ask(db, office, bare))) ?? "", /no parcels in the warehouse/);
+    assert.match((await db.error(() => ask(db, office, bare))) ?? "", /has not been collected yet/);
     const cancelled = await db.booking();
     await db.owner("update bookings set status = 'cancelled', cancellation_reason = 'test' where id = $1", [cancelled]);
     assert.match((await db.error(() => ask(db, office, cancelled))) ?? "", /cancelled booking cannot have a return request/);
@@ -2034,6 +2035,7 @@ test("return requests: only people with returns.request can raise one, with chec
 
 test("return requests: the warehouse is told, and the booking history records it", { skip }, async () => {
   await inTransaction(async (db) => {
+    await db.owner(readFileSync("supabase/migrations/0070_return_requests_by_package.sql", "utf8")); // TEMP until applied
     const { booking } = await receivedBooking(db);
     const prep = await db.person(["warehouse.view", "returns.prepare", "notifications.view"], "prep");
     const gone = await db.person(["returns.prepare"], "gone");
@@ -2056,6 +2058,7 @@ test("return requests: the warehouse is told, and the booking history records it
 
 test("return requests: cancel by the requester or the warehouse, not by anyone else", { skip }, async () => {
   await inTransaction(async (db) => {
+    await db.owner(readFileSync("supabase/migrations/0070_return_requests_by_package.sql", "utf8")); // TEMP until applied
     const { booking } = await receivedBooking(db);
     const office = await db.person(["bookings.view", "returns.request"], "office");
     const colleague = await db.person(["bookings.view", "returns.request"], "colleague");
@@ -2084,6 +2087,7 @@ test("return requests: cancel by the requester or the warehouse, not by anyone e
 
 test("return requests: preparing a return closes the open request and tells the requester", { skip }, async () => {
   await inTransaction(async (db) => {
+    await db.owner(readFileSync("supabase/migrations/0070_return_requests_by_package.sql", "utf8")); // TEMP until applied
     const { booking, parcelIds } = await receivedBooking(db);
     const office = await db.person(["bookings.view", "returns.request", "notifications.view"], "office");
     const prep = await db.person(["warehouse.view", "returns.prepare"], "prep");
@@ -2109,6 +2113,7 @@ test("return requests: preparing a return closes the open request and tells the 
 
 test("return requests: the table is read only for browser roles, visible to the right people, and goes with a deleted booking", { skip }, async () => {
   await inTransaction(async (db) => {
+    await db.owner(readFileSync("supabase/migrations/0070_return_requests_by_package.sql", "utf8")); // TEMP until applied
     const { booking } = await receivedBooking(db);
     const office = await db.person(["bookings.view", "returns.request"], "office");
     const viewer = await db.person(["bookings.view"], "viewer");
@@ -2122,8 +2127,7 @@ test("return requests: the table is read only for browser roles, visible to the 
       assert.match((await db.error(() => db.as(office, sql, [booking]))) ?? "", /permission denied/);
     }
     assert.match((await db.error(() => db.anonymous("select * from return_requests"))) ?? "", /permission denied/);
-    assert.match((await db.error(() => db.owner("insert into return_requests (booking_id) values ($1)", [booking]))) ?? "", /duplicate key|unique/); // one open request per booking
-
+    
     const plain = await db.booking();
     await db.owner("insert into return_requests (booking_id) values ($1)", [plain]);
     await db.owner("delete from bookings where id = $1", [plain]);
@@ -2195,5 +2199,51 @@ test("send alert: one active colleague gets a short alert from the sender; nobod
     assert.match((await db.error(() => db.as(sender, "select send_alert(gen_random_uuid(), 'hi')"))) ?? "", /not found/i);
     await db.owner("update profiles set active = false where id = $1", [other]);
     assert.match((await db.error(() => db.as(sender, "select send_alert($1, 'hi')", [other]))) ?? "", /not found/i);
+  });
+});
+
+test("return requests by package: several open requests per booking for different packages, never the same package twice", { skip }, async () => {
+  await inTransaction(async (db) => {
+    await db.owner(readFileSync("supabase/migrations/0070_return_requests_by_package.sql", "utf8")); // TEMP until applied
+    const { booking, parcelIds } = await receivedBooking(db);
+    const office = await db.person(["bookings.view", "returns.request"], "office");
+    const first = await ask(db, office, booking, null, null, [parcelIds[0]]);
+    const second = await ask(db, office, booking, null, null, [parcelIds[2]]); // a different package: allowed
+    assert.notEqual(first, second);
+    assert.match((await db.error(() => ask(db, office, booking, null, null, [parcelIds[0], parcelIds[1]]))) ?? "", /already has an open return request for those packages/);
+    assert.match((await db.error(() => ask(db, office, booking))) ?? "", /already has an open return request/); // "all packages" overlaps both
+    assert.equal(await db.error(() => ask(db, office, booking, null, null, [parcelIds[1]])), null); // the one left over
+    assert.equal((await db.owner("select count(*)::int n from return_requests where booking_id = $1 and status = 'open'", [booking]))[0].n, 3);
+    await db.as(office, "select cancel_return_request($1)", [first]);
+    assert.equal(await db.error(() => ask(db, office, booking, null, null, [parcelIds[0]])), null); // free again once cancelled
+  });
+});
+
+test("return requests by package: a request with no named packages is allowed before the packages are found, once collected", { skip }, async () => {
+  await inTransaction(async (db) => {
+    await db.owner(readFileSync("supabase/migrations/0070_return_requests_by_package.sql", "utf8")); // TEMP until applied
+    const office = await db.person(["bookings.view", "returns.request"], "office");
+    const collected = await db.booking();
+    await db.owner("update bookings set status = 'collected', collected_at = now() where id = $1", [collected]);
+    assert.ok(await ask(db, office, collected, "Packages still to be found")); // none in the warehouse yet
+    assert.match((await db.error(() => ask(db, office, collected))) ?? "", /already has an open return request/);
+    const booked = await db.booking();
+    assert.match((await db.error(() => ask(db, office, booked))) ?? "", /has not been collected yet/);
+  });
+});
+
+test("return requests by package: preparing a form closes only the requests it covers", { skip }, async () => {
+  await inTransaction(async (db) => {
+    await db.owner(readFileSync("supabase/migrations/0070_return_requests_by_package.sql", "utf8")); // TEMP until applied
+    const { booking, parcelIds } = await receivedBooking(db);
+    const office = await db.person(["bookings.view", "returns.request", "notifications.view"], "office");
+    const prep = await db.person(["warehouse.view", "returns.prepare"], "prep");
+    const one = await ask(db, office, booking, null, null, [parcelIds[0]]);
+    const three = await ask(db, office, booking, null, null, [parcelIds[2]]);
+    const ret = (await db.as(prep, "select prepare_return($1, $2::uuid[]) id", [booking, [parcelIds[0]]]))[0].id as string;
+    const status = async (id: string) => (await db.owner("select status, return_id from return_requests where id = $1", [id]))[0];
+    assert.deepEqual([(await status(one)).status, (await status(one)).return_id], ["prepared", ret]);
+    assert.equal((await status(three)).status, "open"); // package 3 is still waiting
+    assert.equal((await mailOf(db, office)).filter((m) => m.kind === "return_prepared").length, 1); // one alert, for the request that was done
   });
 });
