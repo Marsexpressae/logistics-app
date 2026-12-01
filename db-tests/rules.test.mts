@@ -400,7 +400,8 @@ test("Customers and Accounts lists can be sorted in the database, safely, and a 
     assert.deepEqual(await names("last_invoice", "desc"), ["Zed", "Amy", "Mid"]); // newest invoice first
     assert.deepEqual(await names("last_invoice", "asc"), ["Mid", "Amy", "Zed"]);
     assert.deepEqual(await names("name; drop table customers", "asc"), ["Amy", "Mid", "Zed"]); // anything not on the list is ignored
-    const zedRow = ((await db.as(viewer, "select list_customers(200, 0, 'name', 'asc') r"))[0].r.customers as { full_name: string; invoices: number; last_invoice: string | null }[]).find((c) => c.full_name === "SortTest Zed");
+    const before = (await db.owner("select count(*)::int n from customers where full_name < 'SortTest Zed'"))[0].n as number; // the list holds 200 at most: start at the page that has Zed
+    const zedRow = ((await db.as(viewer, "select list_customers(200, $1, 'name', 'asc') r", [before]))[0].r.customers as { full_name: string; invoices: number; last_invoice: string | null }[]).find((c) => c.full_name === "SortTest Zed");
     assert.equal(Number(zedRow?.invoices), 2);
     assert.equal(zedRow?.last_invoice, "INV-9001"); // the latest invoice, as before
 
@@ -1333,7 +1334,12 @@ test("sales rep: the default customers list carries the owner and sorts by it", 
     const alpha = await db.person(["bookings.view"], "Alpha Lister");
     await bookingWithRep(db, "+971500777021", alpha, "Zzlist Qxone");
     await bookingWithRep(db, "+971500777022", null, "Zzlist Qxtwo");
-    const all = (await db.as(viewer, "select list_customers(200, 0, 'owner', 'asc') r"))[0].r as { customers: Row[] };
+    const all = { customers: [] as Row[] }; // the list holds 200 at most: read every page
+    for (let offset = 0; ; offset += 200) {
+      const page = (await db.as(viewer, "select list_customers(200, $1, 'owner', 'asc') r", [offset]))[0].r as { customers: Row[]; total: number };
+      all.customers.push(...page.customers);
+      if (offset + 200 >= Number(page.total)) break;
+    }
     const mine = all.customers.filter((c) => String(c.full_name).startsWith("Zzlist"));
     assert.deepEqual(mine.map((c) => [c.full_name, c.sales_rep_id, c.sales_rep]), [["Zzlist Qxone", alpha, "Test Alpha Lister"], ["Zzlist Qxtwo", null, null]]);
     const firstOwned = all.customers.findIndex((c) => c.sales_rep != null);
@@ -2004,7 +2010,6 @@ const mailOf = (db: Db, user: string) => db.owner("select kind, title, body from
 
 test("return requests: only people with returns.request can raise one, with checked input", { skip }, async () => {
   await inTransaction(async (db) => {
-    await db.owner(readFileSync("supabase/migrations/0070_return_requests_by_package.sql", "utf8")); // TEMP until applied
     const { booking, parcelIds } = await receivedBooking(db);
     const other = await receivedBooking(db);
     const office = await db.person(["bookings.view", "returns.request"], "office");
@@ -2035,7 +2040,6 @@ test("return requests: only people with returns.request can raise one, with chec
 
 test("return requests: the warehouse is told, and the booking history records it", { skip }, async () => {
   await inTransaction(async (db) => {
-    await db.owner(readFileSync("supabase/migrations/0070_return_requests_by_package.sql", "utf8")); // TEMP until applied
     const { booking } = await receivedBooking(db);
     const prep = await db.person(["warehouse.view", "returns.prepare", "notifications.view"], "prep");
     const gone = await db.person(["returns.prepare"], "gone");
@@ -2058,7 +2062,6 @@ test("return requests: the warehouse is told, and the booking history records it
 
 test("return requests: cancel by the requester or the warehouse, not by anyone else", { skip }, async () => {
   await inTransaction(async (db) => {
-    await db.owner(readFileSync("supabase/migrations/0070_return_requests_by_package.sql", "utf8")); // TEMP until applied
     const { booking } = await receivedBooking(db);
     const office = await db.person(["bookings.view", "returns.request"], "office");
     const colleague = await db.person(["bookings.view", "returns.request"], "colleague");
@@ -2087,7 +2090,6 @@ test("return requests: cancel by the requester or the warehouse, not by anyone e
 
 test("return requests: preparing a return closes the open request and tells the requester", { skip }, async () => {
   await inTransaction(async (db) => {
-    await db.owner(readFileSync("supabase/migrations/0070_return_requests_by_package.sql", "utf8")); // TEMP until applied
     const { booking, parcelIds } = await receivedBooking(db);
     const office = await db.person(["bookings.view", "returns.request", "notifications.view"], "office");
     const prep = await db.person(["warehouse.view", "returns.prepare"], "prep");
@@ -2113,7 +2115,6 @@ test("return requests: preparing a return closes the open request and tells the 
 
 test("return requests: the table is read only for browser roles, visible to the right people, and goes with a deleted booking", { skip }, async () => {
   await inTransaction(async (db) => {
-    await db.owner(readFileSync("supabase/migrations/0070_return_requests_by_package.sql", "utf8")); // TEMP until applied
     const { booking } = await receivedBooking(db);
     const office = await db.person(["bookings.view", "returns.request"], "office");
     const viewer = await db.person(["bookings.view"], "viewer");
@@ -2204,7 +2205,6 @@ test("send alert: one active colleague gets a short alert from the sender; nobod
 
 test("return requests by package: several open requests per booking for different packages, never the same package twice", { skip }, async () => {
   await inTransaction(async (db) => {
-    await db.owner(readFileSync("supabase/migrations/0070_return_requests_by_package.sql", "utf8")); // TEMP until applied
     const { booking, parcelIds } = await receivedBooking(db);
     const office = await db.person(["bookings.view", "returns.request"], "office");
     const first = await ask(db, office, booking, null, null, [parcelIds[0]]);
@@ -2221,7 +2221,6 @@ test("return requests by package: several open requests per booking for differen
 
 test("return requests by package: a request with no named packages is allowed before the packages are found, once collected", { skip }, async () => {
   await inTransaction(async (db) => {
-    await db.owner(readFileSync("supabase/migrations/0070_return_requests_by_package.sql", "utf8")); // TEMP until applied
     const office = await db.person(["bookings.view", "returns.request"], "office");
     const collected = await db.booking();
     await db.owner("update bookings set status = 'collected', collected_at = now() where id = $1", [collected]);
@@ -2234,7 +2233,6 @@ test("return requests by package: a request with no named packages is allowed be
 
 test("return requests by package: preparing a form closes only the requests it covers", { skip }, async () => {
   await inTransaction(async (db) => {
-    await db.owner(readFileSync("supabase/migrations/0070_return_requests_by_package.sql", "utf8")); // TEMP until applied
     const { booking, parcelIds } = await receivedBooking(db);
     const office = await db.person(["bookings.view", "returns.request", "notifications.view"], "office");
     const prep = await db.person(["warehouse.view", "returns.prepare"], "prep");
