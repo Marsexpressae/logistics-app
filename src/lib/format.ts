@@ -9,6 +9,10 @@ export const formatDate = (iso: string) =>
 /** Rounds to 2 decimals, so sums like 0.1 + 0.2 do not show as 0.30000000000000004. */
 export const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
+/** A file size for people: "420 KB" under 1 MB, "2.3 MB" above (never "0 KB" for a real file). */
+export const fileSize = (bytes: number) =>
+  bytes <= 0 ? "0 KB" : bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${Math.round((bytes / 1024 / 1024) * 10) / 10} MB`;
+
 /** A weight for display: "80 kg", "12.5 kg". */
 export const kg = (n: number) => `${round2(n)} kg`;
 

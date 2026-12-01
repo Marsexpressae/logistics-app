@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "r
 import { Camera, Download, FileText, Image as ImageIcon, Plus, Trash2, Upload } from "lucide-react";
 import { Button, Card, ErrorMessage } from "@/components/ui/form";
 import { confirmAction } from "@/lib/ask";
-import { formatDate } from "@/lib/format";
+import { fileSize, formatDate } from "@/lib/format";
 import { useQuery } from "@/lib/hooks";
 import { shrinkImage } from "@/lib/image";
 import { supabase } from "@/lib/supabase";
@@ -33,7 +33,17 @@ export default function SignedFormCard({ returnId, canUpload, canRemove }: { ret
     },
     [files.data]
   );
+  // the size of each stored file (the list is read from the private store; a missing size just shows nothing)
+  const sizes = useQuery<Record<string, number>>(
+    async () => {
+      if (!files.data?.length) return { data: {}, error: null };
+      const { data, error } = await supabase.storage.from(STORE).list(returnId);
+      return { data: Object.fromEntries((data ?? []).map((o) => [`${returnId}/${o.name}`, Number(o.metadata?.size ?? 0)])), error: error ? { message: error.message } : null };
+    },
+    [files.data]
+  );
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<string | null>(null); // "Saving 2 of 3…" while files are going up
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -53,7 +63,7 @@ export default function SignedFormCard({ returnId, canUpload, canRemove }: { ret
     setBusy(true);
     setError(null);
     setNote(null);
-    for (const file of picked) {
+    for (const [i, file] of picked.entries()) {
       const pdf = file.type === "application/pdf";
       if (!pdf && !file.type.startsWith("image/")) {
         setError("Add a photo or a PDF file.");
@@ -63,6 +73,8 @@ export default function SignedFormCard({ returnId, canUpload, canRemove }: { ret
         setError("That PDF is bigger than 10 MB. Scan it again at a lower quality.");
         break;
       }
+      const big = file.size > 2 * 1024 * 1024 ? ` (${fileSize(file.size)})` : ""; // say so when a file is heavy: it takes a while on a slow connection
+      setProgress(picked.length > 1 ? `Saving ${i + 1} of ${picked.length}${big}…` : `Saving${big}…`);
       try {
         const blob = pdf ? file : await shrinkImage(file);
         const type = pdf ? "application/pdf" : "image/jpeg";
@@ -76,9 +88,11 @@ export default function SignedFormCard({ returnId, canUpload, canRemove }: { ret
         }
       } catch (err) {
         setError(`The file could not be saved: ${(err as Error).message}`);
+        setProgress(null);
         return setBusy(false);
       }
     }
+    setProgress(null);
     setBusy(false);
     if (fromClipboard) setNote("Added from the clipboard");
     files.reload();
@@ -139,6 +153,11 @@ export default function SignedFormCard({ returnId, canUpload, canRemove }: { ret
         </span>
       </div>
       <ErrorMessage message={files.error ?? urls.error ?? error} />
+      {progress && (
+        <p role="status" className="mb-3 text-sm text-slate-700">
+          {progress}
+        </p>
+      )}
       {note && (
         <p role="status" className="mb-3 text-sm text-green-800">
           {note}
@@ -160,6 +179,7 @@ export default function SignedFormCard({ returnId, canUpload, canRemove }: { ret
                   <span className="block truncate text-base text-slate-900">{pdf ? f.file_name || "PDF file" : `Page ${i + 1} · photo`}</span>
                   <span className="block text-sm text-slate-600">
                     Added by {f.uploaded_by_name ?? "a colleague"}, {formatDate(f.created_at)}
+                    {sizes.data?.[f.path] ? ` · ${fileSize(sizes.data[f.path])}` : ""}
                   </span>
                 </span>
                 {url && (
@@ -198,7 +218,7 @@ export default function SignedFormCard({ returnId, canUpload, canRemove }: { ret
               <input ref={input} type="file" multiple hidden accept="image/jpeg,image/png,image/webp,application/pdf" onChange={onPick} />
               <Button size={list.length ? undefined : "large"} variant={list.length ? "secondary" : "primary"} onClick={() => input.current?.click()} disabled={busy}>
                 {list.length ? <Plus className="h-5 w-5" aria-hidden="true" /> : <Camera className="h-6 w-6" aria-hidden="true" />}
-                {busy ? "Saving…" : list.length ? "Add another page" : "Take photo or upload"}
+                {busy ? (progress ?? "Saving…") : list.length ? "Add another page" : "Take photo or upload"}
               </Button>
             </>
           )}

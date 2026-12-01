@@ -1877,6 +1877,10 @@ const mockStorage = {
     const f = files.get(path);
     return { data: { signedUrl: f ? URL.createObjectURL(f) : "" }, error: f ? null : { message: "Photo not found (sample data keeps photos only until the page is reloaded)" } };
   },
+  async list(folder: string) {
+    const data = [...files.entries()].filter(([p]) => p.startsWith(`${folder}/`)).map(([p, f]) => ({ name: p.slice(folder.length + 1), metadata: { size: f.size } }));
+    return { data, error: null };
+  },
   async createSignedUrls(paths: string[]) {
     return { data: paths.map((path) => ({ path, signedUrl: files.has(path) ? URL.createObjectURL(files.get(path)!) : "", error: files.has(path) ? null : "not found" })), error: null };
   },

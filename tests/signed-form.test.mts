@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createMockClient, freshMockData, setMockUser } from "../src/lib/mock-supabase.ts";
+import { fileSize } from "../src/lib/format.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const read = (path: string) => readFileSync(path, "utf8");
@@ -127,4 +128,29 @@ test("the Signed form card also takes a pasted file (Ctrl+V) and a dragged file,
   assert.equal((code.match(/storage\.from\(STORE\)\.upload/g) ?? []).length, 1, "one upload path");
   assert.match(code, /canUpload && room > 0/, "only people who may upload, and only while there is room");
   assert.match(code, /coarse:hidden/, "the paste and drag hint is left out on phones");
+});
+
+test("fileSize: a size for people, in KB under 1 MB and MB above, rounded", () => {
+  assert.equal(fileSize(0), "0 KB");
+  assert.equal(fileSize(500), "1 KB"); // never shows 0 KB for a real file
+  assert.equal(fileSize(420 * 1024), "420 KB");
+  assert.equal(fileSize(1024 * 1024), "1 MB");
+  assert.equal(fileSize(2.34 * 1024 * 1024), "2.3 MB");
+  assert.equal(fileSize(10 * 1024 * 1024), "10 MB");
+});
+
+test("mock: the store lists a folder with the size of each file (what the card reads to show sizes)", async () => {
+  const store = (c.storage as { from: (b: string) => { upload: (p: string, f: Blob) => Promise<unknown>; list: (folder: string) => Promise<{ data: { name: string; metadata: { size: number } }[] }> } }).from("return-forms");
+  await store.upload("folder-1/a.jpg", new Blob(["12345"]));
+  const listed = await store.list("folder-1");
+  assert.deepEqual(listed.data.map((f) => [f.name, f.metadata.size]), [["a.jpg", 5]]);
+});
+
+test("the Signed form card shows how far a save has got, and the size of each file", () => {
+  const code = card();
+  assert.ok(code.includes("fileSize"), "sizes are shown");
+  assert.match(code, /storage\.from\(STORE\)\.list\(returnId\)/, "sizes come from the private store, no database change");
+  assert.match(code, /Saving \$\{[^}]+\} of \$\{[^}]+\}/, "a multi-file save says which one it is on");
+  assert.match(code, /role="status"/);
+  assert.ok(code.includes("progress"));
 });
