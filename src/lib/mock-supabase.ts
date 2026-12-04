@@ -1509,8 +1509,10 @@ const RPC: Record<string, (a: any) => { data: any; error: { message: string } | 
       Object.assign(c, fields, { updated_at: now() });
       for (const l of db().booking_contacts.filter((x) => x.customer_id === c.id && x.role === "customer")) {
         const bk = db().bookings.find((x) => x.id === l.booking_id);
-        if (bk && bk.status !== "cancelled") bk.sender_name = c.full_name; // the name follows on every live booking
-        if (bk && bk.status === "booked" && c.phone) { bk.sender_phone = c.phone; bk.sender_whatsapp = c.whatsapp; } // numbers only while waiting for pickup
+        if (bk && bk.status !== "cancelled") { // name and numbers follow on every live booking
+          bk.sender_name = c.full_name;
+          if (c.phone) { bk.sender_phone = c.phone; bk.sender_whatsapp = c.whatsapp; }
+        }
       }
       save();
       return { data: null, error: null };

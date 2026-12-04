@@ -178,7 +178,7 @@ test("customers: every booking gets one, and the rules for creating, merging and
   });
 });
 
-test("editing a customer renames every booking that is not cancelled, and changes numbers only while waiting for pickup", { skip }, async () => {
+test("editing a customer updates name and numbers on every booking that is not cancelled", { skip }, async () => {
   await inTransaction(async (db) => {
     const staff = await db.person(["customers.view", "customers.edit"]);
     const waiting = await db.booking({ sender_name: "Before", sender_phone: "+971500009010" });
@@ -191,7 +191,7 @@ test("editing a customer renames every booking that is not cancelled, and change
     const rows = await db.owner("select id, sender_name, sender_phone from bookings where id in ($1, $2, $3)", [waiting, done, gone]);
     const by = (id: string) => rows.find((r) => r.id === id)!;
     assert.deepEqual([by(waiting).sender_name, by(waiting).sender_phone], ["After", "+971500009011"]);
-    assert.deepEqual([by(done).sender_name, by(done).sender_phone], ["After", "+971500009010"]);
+    assert.deepEqual([by(done).sender_name, by(done).sender_phone], ["After", "+971500009011"]);
     assert.equal(by(gone).sender_name, "Before");
   });
 });

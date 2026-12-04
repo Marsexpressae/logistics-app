@@ -29,7 +29,7 @@ test("a second booking with the same phone reuses the customer, no duplicate", a
   assert.equal((await count()) - before, 1);
 });
 
-test("editing the customer renames every booking that is not cancelled, and changes numbers only on bookings waiting for pickup", async () => {
+test("editing the customer updates name and numbers on every booking that is not cancelled", async () => {
   const waiting = await book({ sender_phone: "+971500555003", sender_name: "Before Edit" });
   const cu = await customerOf(waiting.id);
   const done = await book({ sender_phone: "+971500555003", sender_name: "Before Edit" });
@@ -42,7 +42,7 @@ test("editing the customer renames every booking that is not cancelled, and chan
   const d = (await c.from("bookings").select("*").eq("id", done.id).single()).data;
   assert.deepEqual([w.sender_name, w.sender_phone], ["After Edit", "+971500555099"]);
   const x = (await c.from("bookings").select("*").eq("id", gone.id).single()).data;
-  assert.deepEqual([d.sender_name, d.sender_phone], ["After Edit", "+971500555003"]); // a collected invoice follows the name, keeps the number it had
+  assert.deepEqual([d.sender_name, d.sender_phone], ["After Edit", "+971500555099"]); // a collected booking follows too
   assert.equal(x.sender_name, "Before Edit"); // a cancelled booking is left alone
 });
 
