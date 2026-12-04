@@ -178,18 +178,21 @@ test("customers: every booking gets one, and the rules for creating, merging and
   });
 });
 
-test("editing a customer updates bookings waiting for pickup, and leaves collected invoices alone", { skip }, async () => {
+test("editing a customer renames every booking that is not cancelled, and changes numbers only while waiting for pickup", { skip }, async () => {
   await inTransaction(async (db) => {
     const staff = await db.person(["customers.view", "customers.edit"]);
     const waiting = await db.booking({ sender_name: "Before", sender_phone: "+971500009010" });
     const done = await db.booking({ sender_name: "Before", sender_phone: "+971500009010" });
     await db.owner("update bookings set status = 'collected' where id = $1", [done]);
+    const gone = await db.booking({ sender_name: "Before", sender_phone: "+971500009010" });
+    await db.owner("update bookings set status = 'cancelled', cancellation_reason = 'test' where id = $1", [gone]);
     const cust = (await db.owner("select customer_id from booking_contacts where booking_id = $1 and role = 'customer'", [waiting]))[0].customer_id;
     await db.as(staff, "select update_customer($1, 'After', '+971500009011', null, null, null, null, null)", [cust]);
-    const rows = await db.owner("select id, sender_name, sender_phone from bookings where id in ($1, $2)", [waiting, done]);
+    const rows = await db.owner("select id, sender_name, sender_phone from bookings where id in ($1, $2, $3)", [waiting, done, gone]);
     const by = (id: string) => rows.find((r) => r.id === id)!;
     assert.deepEqual([by(waiting).sender_name, by(waiting).sender_phone], ["After", "+971500009011"]);
-    assert.deepEqual([by(done).sender_name, by(done).sender_phone], ["Before", "+971500009010"]);
+    assert.deepEqual([by(done).sender_name, by(done).sender_phone], ["After", "+971500009010"]);
+    assert.equal(by(gone).sender_name, "Before");
   });
 });
 
@@ -2248,7 +2251,6 @@ test("return requests by package: preparing a form closes only the requests it c
 
 test("signed return form: files can be added to a completed return only, up to 5, by people who hand over; managers remove them", { skip }, async () => {
   await inTransaction(async (db) => {
-    await db.owner(readFileSync("supabase/migrations/0072_remove_form_file_reason.sql", "utf8")); // TEMP until applied
     const { booking, parcelIds } = await receivedBooking(db);
     const preparer = await db.person(["returns.prepare", "warehouse.view"], "sf-preparer");
     const completer = await db.person(["returns.complete", "warehouse.view"], "sf-completer");
