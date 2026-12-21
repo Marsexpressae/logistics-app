@@ -13,7 +13,7 @@ import IdCard from "@/components/customers/IdCard";
 import CustomerCard from "@/components/customers/CustomerCard";
 import NotesCard from "@/components/bookings/NotesCard";
 import TrackingLink from "@/components/bookings/TrackingLink";
-import ItemsCard from "@/components/bookings/ItemsCard";
+import PackingList from "@/components/bookings/PackingList";
 import PaymentsCard from "@/components/bookings/PaymentsCard";
 import ContactCard from "@/components/contact/ContactCard";
 import ScheduleHistory from "@/components/bookings/ScheduleHistory";
@@ -138,7 +138,7 @@ export default function PickupDetailPage() {
 
       {b.invoice_no && <TrackingLink booking={b} />}
 
-      <ItemsCard bookingId={id} status={b.status} items={items.data ?? []} onChanged={() => items.reload()} />
+      <PackingList bookingId={id} status={b.status} items={items.data ?? []} onChanged={() => items.reload()} />
 
       <PaymentsCard booking={b} payments={b.payments ?? []} onChanged={() => booking.reload()} />
 

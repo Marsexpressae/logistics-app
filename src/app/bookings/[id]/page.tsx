@@ -16,7 +16,7 @@ import SalesRepEditor from "@/components/people/SalesRepEditor";
 import CollectedDate from "@/components/bookings/CollectedDate";
 import NotesCard from "@/components/bookings/NotesCard";
 import TrackingLink from "@/components/bookings/TrackingLink";
-import ItemsCard from "@/components/bookings/ItemsCard";
+import PackingList from "@/components/bookings/PackingList";
 import PaymentsCard from "@/components/bookings/PaymentsCard";
 import ReturnRequestCard from "@/components/bookings/ReturnRequestCard";
 import ScheduleHistory from "@/components/bookings/ScheduleHistory";
@@ -145,7 +145,7 @@ export default function EditBookingPage() {
         <IdCard bookingId={id} />
         <NotesCard bookingId={id} />
         <TrackingLink booking={b} />
-        <ItemsCard bookingId={id} status={b.status} items={items.data ?? []} onChanged={() => { items.reload(); history.reload(); }} />
+        <PackingList bookingId={id} status={b.status} items={items.data ?? []} onChanged={() => { items.reload(); history.reload(); }} />
         <ReturnRequestCard bookingId={id} collected={b.status === "collected" || b.status === "at_warehouse"} onChanged={() => setChanges((n) => n + 1)} />
         {seesMoney && (
           <PaymentsCard
