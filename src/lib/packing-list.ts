@@ -1,5 +1,5 @@
-import { round2 } from "./format";
-import type { Parcel } from "./types";
+import { round2 } from "./format.ts";
+import type { Parcel } from "./types.ts";
 
 /** The packages the warehouse has now: repacked ones are history, everything else (also returned and delivered) stays, in round then serial order. */
 export const livePackages = (parcels: Parcel[]): Parcel[] =>
