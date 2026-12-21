@@ -26,3 +26,22 @@ test("packageTotals counts packages and rounds the weight to 2 decimals", () => 
   assert.deepEqual(packageTotals([p(1, { weight_kg: 10.005 }), p(2, { weight_kg: 10.005 }), p(3, { weight_kg: 10.005 })]), { count: 3, kg: 30.02 });
   assert.deepEqual(packageTotals([]), { count: 0, kg: 0 });
 });
+
+import { readFileSync } from "node:fs";
+const read = (path: string) => readFileSync(path, "utf8");
+const view = () => read("src/components/bookings/PackingList.tsx");
+
+test("PackingList shows live warehouse packages, falls back to the driver's list, and is read-only", () => {
+  const code = view();
+  assert.match(code, /from\("parcels"\)/);
+  assert.match(code, /neq\("status", "repacked"\)/);
+  assert.ok(code.includes("livePackages") && code.includes("packageTotals"));
+  assert.ok(code.includes("<ItemsCard"), "the driver's list is the fallback");
+  assert.ok(code.includes('title="Packing list"'));
+  assert.ok(code.includes("As counted by the warehouse") && code.includes("Change in Warehouse") && code.includes("warehouse.manage"));
+  assert.ok(code.includes("StatusBadge"));
+  for (const control of ["Pencil", "Trash2", "ArrowUp", "ArrowDown", "move_booking_item"]) assert.equal(code.includes(control), false, `no ${control}: the package view is read-only`);
+  assert.equal(/text-xs/.test(code), false);
+  assert.equal(/\bz-\d/.test(code), false);
+  assert.match(code, /min-h-11/);
+});
