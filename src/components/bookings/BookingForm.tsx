@@ -136,8 +136,9 @@ export default function BookingForm({ booking, submitLabel, onSaved, numbersOpen
       ? // Only saves if nobody changed the booking since it was opened (version stamp must still match).
         await supabase.from("bookings").update(fields).eq("id", booking.id).eq("updated_at", booking.updated_at).select("id, code").single()
       : await supabase.from("bookings").insert(fields).select("id, code").single();
-    setBusy(false);
+    // On success the button stays off: the page is leaving, and a second tap would save the booking again.
     if (error) {
+      setBusy(false);
       // A number that is already used by another booking
       if (error.code === "23505") {
         return setError(error.message.includes("invoice_no") ? "That invoice number is already used by another booking." : "That booking number is already used by another booking.");
