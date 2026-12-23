@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, ChevronRight, Merge, MoveRight, Split, Undo2 } from "lucide-react";
-import ContactButtons from "@/components/contact/ContactButtons";
+import { Merge, MoveRight, Split, Undo2 } from "lucide-react";
+import WarehouseCard, { cardAction } from "@/components/warehouse/WarehouseCard";
 import EmptyState from "@/components/ui/EmptyState";
 import { Button, ErrorMessage, StatusBadge, inputClass } from "@/components/ui/form";
 import { kg } from "@/lib/format";
@@ -141,8 +141,7 @@ export default function StockList({
         <EmptyState message={q.trim() ? "No packages match your search." : empty} />
       ) : (
         <>
-        {/* Phones: one big card per invoice, with finger-sized checkboxes and buttons (the table below is for wide screens). */}
-        <ul className="space-y-3 md:hidden">
+        <ul className="space-y-3">
           {shownGroups.map((g) => {
             const isOpen = open.includes(g.bookingId);
             const selectable = g.parcels.filter((p) => p.status === "in_warehouse");
@@ -151,11 +150,17 @@ export default function StockList({
             const places = [...new Set(g.parcels.map((p) => p.warehouse?.name ?? p.warehouse?.code).filter(Boolean))].join(", ");
             const positions = [...new Set(g.parcels.map((p) => p.position).filter(Boolean))].join(", ");
             return (
-              <li key={g.bookingId} className="rounded-lg border border-slate-300 bg-white">
-                <div className="flex items-stretch">
-                  {canOperate && (
-                    <label className="flex w-14 shrink-0 items-center justify-center">
-                      {selectable.length > 0 && (
+              <li key={g.bookingId}>
+                <WarehouseCard
+                  invoice={g.invoice}
+                  customer={g.customer}
+                  phone={g.phone}
+                  whatsapp={g.whatsapp}
+                  open={isOpen}
+                  onToggle={() => toggleOpen(g.bookingId)}
+                  lead={canOperate ? (
+                    selectable.length > 0 && (
+                      <label className="flex w-full items-center justify-center">
                         <input
                           type="checkbox"
                           className="h-7 w-7"
@@ -166,23 +171,17 @@ export default function StockList({
                           }}
                           onChange={() => toggleGroup(g.parcels)}
                         />
-                      )}
-                    </label>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => toggleOpen(g.bookingId)}
-                    aria-expanded={isOpen}
-                    className="flex min-h-20 min-w-0 flex-1 items-center justify-between gap-2 py-3 pr-3 text-left"
-                  >
-                    <span className="min-w-0">
-                      <span className="block font-mono text-lg font-semibold text-brand-700">{g.invoice}</span>
-                      <span className="block text-base text-slate-800">{g.customer}</span>
-                      <span className="block text-base font-medium text-slate-700">
+                      </label>
+                    )
+                  ) : undefined}
+                  details={
+                    <>
+                      <span className="block font-medium">
                         {g.parcels.length} {g.parcels.length === 1 ? "package" : "packages"} · {kg(g.parcels.reduce((s, p) => s + Number(p.weight_kg), 0))}
                       </span>
-                      <span className="block text-base text-slate-700">
-                        {places}
+                      <span className="block">
+                        <span className="font-mono">{g.code}</span>
+                        {places ? ` · ${places}` : ""}
                         {positions ? ` · ${positions}` : ""}
                       </span>
                       <span className="mt-1 flex flex-wrap gap-1">
@@ -190,150 +189,45 @@ export default function StockList({
                           <StatusBadge large key={st} status={st} />
                         ))}
                       </span>
-                    </span>
-                    <span className="shrink-0">
-                      {isOpen ? <ChevronDown className="h-6 w-6 text-slate-600" /> : <ChevronRight className="h-6 w-6 text-slate-600" />}
-                    </span>
-                  </button>
-                  <ContactButtons icons phone={g.phone} whatsapp={g.whatsapp} name={g.customer} className="justify-center py-2 pr-3" />
-                </div>
-                {isOpen && (
-                  <div className="space-y-2 border-t border-slate-200 p-3">
-                    {g.parcels.map((p) => (
-                      <div key={p.id} className="flex items-center gap-3 rounded-md bg-slate-50 p-3">
-                        {canOperate && (
-                          <span className="flex w-8 shrink-0 justify-center">
-                            {p.status === "in_warehouse" && (
-                              <input type="checkbox" className="h-7 w-7" aria-label={`Select ${p.barcode} for return`} checked={picked.includes(p.id)} onChange={() => toggle(p.id)} />
-                            )}
+                    </>
+                  }
+                  action={canOperate && (
+                    <Link href={`/warehouse-inventory/split/${g.bookingId}`} className={`${cardAction} text-brand-700`}>
+                      Labels
+                    </Link>
+                  )}
+                >
+                  {isOpen && (
+                    <div className="space-y-2 border-t border-slate-200 p-3">
+                      {g.parcels.map((p) => (
+                        <div key={p.id} className="flex items-center gap-3 rounded-md bg-slate-50 p-3">
+                          {canOperate && (
+                            <span className="flex w-8 shrink-0 justify-center">
+                              {p.status === "in_warehouse" && (
+                                <input type="checkbox" className="h-7 w-7" aria-label={`Select ${p.barcode} for return`} checked={picked.includes(p.id)} onChange={() => toggle(p.id)} />
+                              )}
+                            </span>
+                          )}
+                          <span className="min-w-0 flex-1">
+                            <span className="block font-mono text-base font-semibold">{p.barcode}</span>
+                            <span className="block text-base text-slate-800">
+                              {p.description ?? "—"} · {kg(Number(p.weight_kg))}
+                            </span>
+                            <span className="mt-1 block text-base text-slate-700">
+                              {p.warehouse?.name ?? p.warehouse?.code}
+                              <ParcelPosition parcelId={p.id} barcode={p.barcode} position={p.position} canEdit={canMove} onChanged={reload} />
+                            </span>
                           </span>
-                        )}
-                        <span className="min-w-0 flex-1">
-                          <span className="block font-mono text-base font-semibold">{p.barcode}</span>
-                          <span className="block text-base text-slate-800">
-                            {p.description ?? "—"} · {kg(Number(p.weight_kg))}
-                          </span>
-                          <span className="mt-1 block text-base text-slate-700">
-                            {p.warehouse?.name ?? p.warehouse?.code}
-                            <ParcelPosition parcelId={p.id} barcode={p.barcode} position={p.position} canEdit={canMove} onChanged={reload} />
-                          </span>
-                        </span>
-                        <StatusBadge large status={p.status} />
-                      </div>
-                    ))}
-                    {canOperate && (
-                      <Link
-                        href={`/warehouse-inventory/split/${g.bookingId}`}
-                        className="flex min-h-14 items-center justify-center rounded-md border-2 border-brand-600 text-base font-semibold text-brand-700"
-                      >
-                        Labels
-                      </Link>
-                    )}
-                  </div>
-                )}
+                          <StatusBadge large status={p.status} />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </WarehouseCard>
               </li>
             );
           })}
         </ul>
-
-        <div className="hidden overflow-x-auto rounded-lg border border-slate-200 bg-white md:block">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>
-                {canOperate && <th className="w-8 px-4 py-3"></th>}
-                <th className="px-4 py-3">Invoice / package</th>
-                <th className="px-4 py-3">Details</th>
-                <th className="px-4 py-3">Weight</th>
-                <th className="px-4 py-3">Place</th>
-                <th className="px-4 py-3">Position</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3"></th>
-              </tr>
-            </thead>
-            {shownGroups.map((g) => {
-              const isOpen = open.includes(g.bookingId);
-              const selectable = g.parcels.filter((p) => p.status === "in_warehouse");
-              const ticked = selectable.filter((p) => picked.includes(p.id)).length;
-              const statuses = [...new Set(g.parcels.map((p) => p.status))];
-              const places = [...new Set(g.parcels.map((p) => p.warehouse?.name ?? p.warehouse?.code).filter(Boolean))].join(", ");
-              return (
-                <tbody key={g.bookingId} className="divide-y divide-slate-100 border-t border-slate-200">
-                  <tr className="bg-slate-50/60">
-                    {canOperate && (
-                      <td className="px-4 py-3">
-                        {selectable.length > 0 && (
-                          <input
-                            type="checkbox"
-                            aria-label={`Select all packages of ${g.invoice}`}
-                            checked={ticked === selectable.length}
-                            ref={(el) => {
-                              if (el) el.indeterminate = ticked > 0 && ticked < selectable.length;
-                            }}
-                            onChange={() => toggleGroup(g.parcels)}
-                          />
-                        )}
-                      </td>
-                    )}
-                    <td className="px-4 py-3">
-                      <button
-                        type="button"
-                        onClick={() => toggleOpen(g.bookingId)}
-                        aria-expanded={isOpen}
-                        className="inline-flex min-h-11 items-center gap-1 font-mono font-semibold text-brand-700"
-                      >
-                        {isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-                        {g.invoice}
-                      </button>
-                    </td>
-                    <td className="px-4 py-3">
-                      {g.customer} · <span className="font-mono text-xs text-slate-500">{g.code}</span> ·{" "}
-                      {g.parcels.length} {g.parcels.length === 1 ? "package" : "packages"}
-                      <ContactButtons icons phone={g.phone} whatsapp={g.whatsapp} name={g.customer} className="mt-1" />
-                    </td>
-                    <td className="px-4 py-3 font-medium">{kg(g.parcels.reduce((s, p) => s + Number(p.weight_kg), 0))}</td>
-                    <td className="px-4 py-3">{places}</td>
-                    <td className="px-4 py-3 text-slate-600">{[...new Set(g.parcels.map((p) => p.position).filter(Boolean))].join(", ")}</td>
-                    <td className="space-x-1 px-4 py-3">
-                      {statuses.map((s) => (
-                        <StatusBadge large key={s} status={s} />
-                      ))}
-                    </td>
-                    <td className="px-4 py-3">
-                      {canOperate && (
-                        <Link href={`/warehouse-inventory/split/${g.bookingId}`} className="inline-flex min-h-11 items-center rounded-md border border-brand-600 px-4 font-medium text-brand-700">
-                          Labels
-                        </Link>
-                      )}
-                    </td>
-                  </tr>
-                  {isOpen &&
-                    g.parcels.map((p) => (
-                      <tr key={p.id}>
-                        {canOperate && (
-                          <td className="px-4 py-2.5">
-                            {p.status === "in_warehouse" && (
-                              <input type="checkbox" aria-label={`Select ${p.barcode} for return`} checked={picked.includes(p.id)} onChange={() => toggle(p.id)} />
-                            )}
-                          </td>
-                        )}
-                        <td className="py-2.5 pl-10 pr-4 font-mono font-medium">{p.barcode}</td>
-                        <td className="px-4 py-2.5">{p.description ?? "—"}</td>
-                        <td className="px-4 py-2.5">{kg(Number(p.weight_kg))}</td>
-                        <td className="px-4 py-2.5">{p.warehouse?.name ?? p.warehouse?.code}</td>
-                        <td className="px-4 py-2.5">
-                          <ParcelPosition parcelId={p.id} barcode={p.barcode} position={p.position} canEdit={canMove} onChanged={reload} />
-                        </td>
-                        <td className="px-4 py-2.5">
-                          <StatusBadge large status={p.status} />
-                        </td>
-                        <td className="px-4 py-2.5"></td>
-                      </tr>
-                    ))}
-                </tbody>
-              );
-            })}
-          </table>
-        </div>
         <ShowMore remaining={Math.max(0, allGroups.length - groupLimit)} onClick={() => setGroupLimit((n) => n + PAGE_SIZE)} what="invoices" />
         </>
       )}

@@ -45,15 +45,16 @@ const list = () => read("src/components/warehouse/ToPrepareList.tsx");
 
 test("the To prepare list shows the pick list with places, gates Prepare and Cancel, and says when parcels changed or are gone", () => {
   const code = list();
-  for (const needle of ["pickList", "changedCount", "requestLine", "position", "prepare_return", "cancel_return_request", "Return requested", "Nothing left to return", "Some requested parcels have changed", "Mark ready", "Cancel request"]) {
+  for (const needle of ["pickList", "changedCount", "position", "prepare_return", "cancel_return_request", "Return requested", "Nothing left to return", "Some requested parcels have changed", "Mark ready", "Cancel request"]) {
     assert.ok(code.includes(needle), `the list should use ${needle}`);
   }
   assert.match(code, /canPrepare &&/);
   assert.match(code, /canCancel &&/);
   assert.ok(code.includes("confirmAction") && code.includes("danger: true"));
   assert.equal(/\b(window\.)?(confirm|alert|prompt)\(/.test(code), false);
-  assert.ok(code.includes("min-h-16") && code.includes("<Button"), "the row is 64px tall and the actions are the shared 44px buttons");
-  assert.ok(code.includes("aria-expanded"));
+  const shared = read("src/components/warehouse/WarehouseCard.tsx");
+  assert.ok(code.includes("<WarehouseCard") && code.includes("<Button"), "the row is the shared warehouse card and the actions are the shared 44px buttons");
+  assert.ok(shared.includes("min-h-20") && shared.includes("aria-expanded"));
   assert.equal(/text-xs/.test(code), false);
   assert.equal(/\bz-\d/.test(code), false);
 });

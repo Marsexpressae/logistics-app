@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle, ChevronDown, ChevronRight, Paperclip } from "lucide-react";
-import ContactButtons from "@/components/contact/ContactButtons";
-import { Card, StatusBadge } from "@/components/ui/form";
+import { AlertTriangle, ChevronRight, Paperclip } from "lucide-react";
+import WarehouseCard, { cardAction } from "@/components/warehouse/WarehouseCard";
+import { StatusBadge } from "@/components/ui/form";
 import { formatDay, kg } from "@/lib/format";
 import { returnStage } from "@/lib/return-requests";
 import type { ReturnForm } from "@/lib/types";
@@ -36,47 +36,48 @@ export default function ReturnsList({ list, hasAny, empty, canOperate, openRetur
   };
 
   return (
-    <Card>
+    <>
       {!list.length ? (
         <p className="text-sm text-slate-500">
           {hasAny ? "No returns match your search." : empty}
         </p>
       ) : (
-        <ul className="divide-y divide-slate-100 text-sm">
+        <ul className="space-y-3 text-sm">
           {returnGroups(list).map((g) => {
             const isOpen = openReturns.includes(g.bookingId);
             const statuses = [...new Set(g.returns.map((x) => x.status))];
             const packages = g.returns.reduce((s, x) => s + (x.parcels?.length ?? 0), 0);
             return (
-              <li key={g.bookingId} className="py-2">
-                <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  aria-expanded={isOpen}
-                  onClick={() => setOpenReturns(isOpen ? openReturns.filter((x) => x !== g.bookingId) : [...openReturns, g.bookingId])}
-                  className="flex min-h-16 min-w-0 flex-1 items-center justify-between gap-3 rounded-lg px-1 text-left active:bg-slate-50"
+              <li key={g.bookingId}>
+                <WarehouseCard
+                  invoice={g.invoice}
+                  customer={g.customer}
+                  phone={g.phone}
+                  whatsapp={g.whatsapp}
+                  open={isOpen}
+                  onToggle={() => setOpenReturns(isOpen ? openReturns.filter((x) => x !== g.bookingId) : [...openReturns, g.bookingId])}
+                  details={
+                    <>
+                      <span className="block">
+                        <span className="font-mono">{g.code}</span> · {g.returns.length} {g.returns.length === 1 ? "return" : "returns"}, {packages}{" "}
+                        {packages === 1 ? "package" : "packages"}
+                      </span>
+                      <span className="mt-1 flex flex-wrap gap-1">
+                        {statuses.map((s) => (
+                          <StatusBadge large key={s} status={returnStage(s)} />
+                        ))}
+                      </span>
+                    </>
+                  }
+                  // one return: the button goes straight to it. More than one: open the card and choose.
+                  action={canOperate && g.returns.length === 1 && (
+                    <Link href={`/warehouse-inventory/returns/${g.returns[0].id}`} className={`${cardAction} text-brand-700`}>
+                      {g.returns[0].status === "open" ? "Form" : "View"}
+                    </Link>
+                  )}
                 >
-                  <span className="min-w-0">
-                    <span className="block font-mono text-lg font-semibold text-brand-700">{g.invoice}</span>
-                    <span className="block text-base text-slate-800">{g.customer}</span>
-                    <span className="block text-base text-slate-700">
-                      <span className="font-mono">{g.code}</span> · {g.returns.length} {g.returns.length === 1 ? "return" : "returns"}, {packages}{" "}
-                      {packages === 1 ? "package" : "packages"}
-                    </span>
-                    <span className="mt-1 flex flex-wrap gap-1">
-                      {statuses.map((s) => (
-                        <StatusBadge large key={s} status={returnStage(s)} />
-                      ))}
-                    </span>
-                  </span>
-                  <span className="shrink-0">
-                    {isOpen ? <ChevronDown className="h-6 w-6 text-slate-600" /> : <ChevronRight className="h-6 w-6 text-slate-600" />}
-                  </span>
-                </button>
-                <ContactButtons icons phone={g.phone} whatsapp={g.whatsapp} name={g.customer} />
-                </div>
                 {isOpen && (
-                  <ul className="mt-2 space-y-2 border-l-2 border-slate-200 pl-4">
+                  <ul className="space-y-2 border-t border-slate-200 p-3">
                     {g.returns.map((x) => (
                       <li key={x.id}>
                         {(() => {
@@ -122,11 +123,12 @@ export default function ReturnsList({ list, hasAny, empty, canOperate, openRetur
                     ))}
                   </ul>
                 )}
+                </WarehouseCard>
               </li>
             );
           })}
         </ul>
       )}
-    </Card>
+    </>
   );
 }

@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronRight, Undo2 } from "lucide-react";
-import ContactButtons from "@/components/contact/ContactButtons";
+import { Undo2 } from "lucide-react";
+import WarehouseCard from "@/components/warehouse/WarehouseCard";
 import { Button, Card, ErrorMessage } from "@/components/ui/form";
 import { confirmAction } from "@/lib/ask";
 import { formatDate, formatDay, kg } from "@/lib/format";
-import { changedCount, pickList, requestLine, requestScope } from "@/lib/return-requests";
+import { changedCount, pickList, requestScope } from "@/lib/return-requests";
 import { supabase } from "@/lib/supabase";
 import type { ReturnRequest } from "@/lib/types";
 import type { StockParcel } from "./types";
@@ -51,7 +51,7 @@ export default function ToPrepareList({ requests, parcels, canPrepare, canCancel
   }
 
   return (
-    <Card title="Return requested" id="to-prepare" className="mb-4">
+    <Card title="Return requested" id="to-prepare" className="mb-4 border-0! bg-transparent! p-0!">
       <p className="mb-3 text-sm text-slate-600">Someone asked for these packages back. Open one to see which packages to find and where they are.</p>
       {!requests.length && <p className="text-sm text-slate-700">No return requests waiting.</p>}
       <ErrorMessage message={error} />
@@ -62,26 +62,24 @@ export default function ToPrepareList({ requests, parcels, canPrepare, canCancel
           const changed = changedCount(r, mine);
           const expanded = open.includes(r.id);
           return (
-            <li key={r.id} className="rounded-lg border border-slate-300 bg-white">
-              <div className="flex items-center">
-              <button
-                type="button"
-                aria-expanded={expanded}
-                onClick={() => setOpen(expanded ? open.filter((x) => x !== r.id) : [...open, r.id])}
-                className="flex min-h-16 min-w-0 flex-1 items-center justify-between gap-3 rounded-lg p-3 text-left active:bg-slate-50"
+            <li key={r.id}>
+              <WarehouseCard
+                invoice={r.booking?.invoice_no ?? r.booking?.code ?? "Booking"}
+                customer={r.booking?.sender_name ?? ""}
+                phone={r.booking?.sender_phone}
+                whatsapp={r.booking?.sender_whatsapp}
+                open={expanded}
+                onToggle={() => setOpen(expanded ? open.filter((x) => x !== r.id) : [...open, r.id])}
+                details={
+                  <>
+                    <span className="block">
+                      {requestScope(r)} · {r.needed_by ? `Needed by ${formatDay(r.needed_by)} · ` : ""}
+                      Asked by {r.requested_by_name ?? "a colleague"}, {formatDate(r.requested_at)}
+                    </span>
+                    {r.note && <span className="block text-base text-slate-800">{r.note}</span>}
+                  </>
+                }
               >
-                <span className="min-w-0">
-                  <span className="block font-mono text-base font-semibold">{requestLine(r)}</span>
-                  <span className="block text-sm text-slate-700">
-                    {requestScope(r)} · {r.needed_by ? `Needed by ${formatDay(r.needed_by)} · ` : ""}
-                    Asked by {r.requested_by_name ?? "a colleague"}, {formatDate(r.requested_at)}
-                  </span>
-                  {r.note && <span className="block text-base text-slate-800">{r.note}</span>}
-                </span>
-                {expanded ? <ChevronDown className="h-5 w-5 shrink-0" aria-hidden="true" /> : <ChevronRight className="h-5 w-5 shrink-0" aria-hidden="true" />}
-              </button>
-              <ContactButtons icons phone={r.booking?.sender_phone ?? null} whatsapp={r.booking?.sender_whatsapp} name={r.booking?.sender_name} className="py-2 pr-3" />
-              </div>
               {expanded && (
                 <div className="space-y-3 border-t border-slate-200 p-3">
                   {changed > 0 && (
@@ -125,6 +123,7 @@ export default function ToPrepareList({ requests, parcels, canPrepare, canCancel
                   </div>
                 </div>
               )}
+              </WarehouseCard>
             </li>
           );
         })}
