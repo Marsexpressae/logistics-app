@@ -49,11 +49,12 @@ export default function ReturnsList({ list, hasAny, empty, canOperate, openRetur
             const packages = g.returns.reduce((s, x) => s + (x.parcels?.length ?? 0), 0);
             return (
               <li key={g.bookingId} className="py-2">
+                <div className="flex items-center gap-2">
                 <button
                   type="button"
                   aria-expanded={isOpen}
                   onClick={() => setOpenReturns(isOpen ? openReturns.filter((x) => x !== g.bookingId) : [...openReturns, g.bookingId])}
-                  className="flex min-h-16 w-full items-center justify-between gap-3 rounded-lg px-1 text-left active:bg-slate-50"
+                  className="flex min-h-16 min-w-0 flex-1 items-center justify-between gap-3 rounded-lg px-1 text-left active:bg-slate-50"
                 >
                   <span className="min-w-0">
                     <span className="block font-mono text-lg font-semibold text-brand-700">{g.invoice}</span>
@@ -62,15 +63,18 @@ export default function ReturnsList({ list, hasAny, empty, canOperate, openRetur
                       <span className="font-mono">{g.code}</span> · {g.returns.length} {g.returns.length === 1 ? "return" : "returns"}, {packages}{" "}
                       {packages === 1 ? "package" : "packages"}
                     </span>
+                    <span className="mt-1 flex flex-wrap gap-1">
+                      {statuses.map((s) => (
+                        <StatusBadge large key={s} status={returnStage(s)} />
+                      ))}
+                    </span>
                   </span>
-                  <span className="flex shrink-0 items-center gap-2">
-                    {statuses.map((s) => (
-                      <StatusBadge large key={s} status={returnStage(s)} />
-                    ))}
+                  <span className="shrink-0">
                     {isOpen ? <ChevronDown className="h-6 w-6 text-slate-600" /> : <ChevronRight className="h-6 w-6 text-slate-600" />}
                   </span>
                 </button>
-                <ContactButtons phone={g.phone} whatsapp={g.whatsapp} name={g.customer} compact className="px-1" />
+                <ContactButtons icons phone={g.phone} whatsapp={g.whatsapp} name={g.customer} />
+                </div>
                 {isOpen && (
                   <ul className="mt-2 space-y-2 border-l-2 border-slate-200 pl-4">
                     {g.returns.map((x) => (

@@ -63,11 +63,12 @@ export default function ToPrepareList({ requests, parcels, canPrepare, canCancel
           const expanded = open.includes(r.id);
           return (
             <li key={r.id} className="rounded-lg border border-slate-300 bg-white">
+              <div className="flex items-center">
               <button
                 type="button"
                 aria-expanded={expanded}
                 onClick={() => setOpen(expanded ? open.filter((x) => x !== r.id) : [...open, r.id])}
-                className="flex min-h-16 w-full items-center justify-between gap-3 rounded-lg p-3 text-left active:bg-slate-50"
+                className="flex min-h-16 min-w-0 flex-1 items-center justify-between gap-3 rounded-lg p-3 text-left active:bg-slate-50"
               >
                 <span className="min-w-0">
                   <span className="block font-mono text-base font-semibold">{requestLine(r)}</span>
@@ -79,7 +80,8 @@ export default function ToPrepareList({ requests, parcels, canPrepare, canCancel
                 </span>
                 {expanded ? <ChevronDown className="h-5 w-5 shrink-0" aria-hidden="true" /> : <ChevronRight className="h-5 w-5 shrink-0" aria-hidden="true" />}
               </button>
-              <ContactButtons phone={r.booking?.sender_phone ?? null} whatsapp={r.booking?.sender_whatsapp} name={r.booking?.sender_name} compact className="px-3 pb-3" />
+              <ContactButtons icons phone={r.booking?.sender_phone ?? null} whatsapp={r.booking?.sender_whatsapp} name={r.booking?.sender_name} className="py-2 pr-3" />
+              </div>
               {expanded && (
                 <div className="space-y-3 border-t border-slate-200 p-3">
                   {changed > 0 && (

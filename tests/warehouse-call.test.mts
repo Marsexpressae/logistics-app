@@ -18,3 +18,12 @@ test("the warehouse queries load both customer numbers", () => {
     for (const e of embeds) assert.match(e, /sender_phone, sender_whatsapp/, `${f}: ${e}`);
   }
 });
+
+test("warehouse cards use round icon buttons, finger sized and named for screen readers", () => {
+  for (const f of ["IntakeList", "StockList", "ReturnsList", "ToPrepareList"]) {
+    assert.match(read(`src/components/warehouse/${f}.tsx`), /<ContactButtons icons /, f);
+  }
+  const src = read("src/components/contact/ContactButtons.tsx");
+  assert.match(src, /h-11 w-11[^"`]*rounded-full/);
+  assert.equal(src.match(/aria-label=/g)?.length, 2);
+});

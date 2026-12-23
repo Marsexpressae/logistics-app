@@ -185,16 +185,18 @@ export default function StockList({
                         {places}
                         {positions ? ` · ${positions}` : ""}
                       </span>
+                      <span className="mt-1 flex flex-wrap gap-1">
+                        {statuses.map((st) => (
+                          <StatusBadge large key={st} status={st} />
+                        ))}
+                      </span>
                     </span>
-                    <span className="flex shrink-0 flex-col items-end gap-2">
-                      {statuses.map((st) => (
-                        <StatusBadge large key={st} status={st} />
-                      ))}
+                    <span className="shrink-0">
                       {isOpen ? <ChevronDown className="h-6 w-6 text-slate-600" /> : <ChevronRight className="h-6 w-6 text-slate-600" />}
                     </span>
                   </button>
+                  <ContactButtons icons phone={g.phone} whatsapp={g.whatsapp} name={g.customer} className="justify-center py-2 pr-3" />
                 </div>
-                <ContactButtons phone={g.phone} whatsapp={g.whatsapp} name={g.customer} compact className="px-3 pb-3" />
                 {isOpen && (
                   <div className="space-y-2 border-t border-slate-200 p-3">
                     {g.parcels.map((p) => (
@@ -286,7 +288,7 @@ export default function StockList({
                     <td className="px-4 py-3">
                       {g.customer} · <span className="font-mono text-xs text-slate-500">{g.code}</span> ·{" "}
                       {g.parcels.length} {g.parcels.length === 1 ? "package" : "packages"}
-                      <ContactButtons phone={g.phone} whatsapp={g.whatsapp} name={g.customer} compact className="mt-1" />
+                      <ContactButtons icons phone={g.phone} whatsapp={g.whatsapp} name={g.customer} className="mt-1" />
                     </td>
                     <td className="px-4 py-3 font-medium">{kg(g.parcels.reduce((s, p) => s + Number(p.weight_kg), 0))}</td>
                     <td className="px-4 py-3">{places}</td>

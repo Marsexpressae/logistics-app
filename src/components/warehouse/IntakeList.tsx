@@ -29,9 +29,9 @@ export default function IntakeList({ bookings, hasAny, canOperate }: { bookings:
                 )}
               </>
             );
-            const box = "flex min-h-20 items-center justify-between gap-3 rounded-lg border border-slate-300 bg-white p-4";
+            const box = "flex min-h-20 min-w-0 flex-1 flex-col items-start justify-center gap-2 rounded-lg p-4 sm:flex-row sm:items-center sm:justify-between";
             return (
-              <li key={b.id}>
+              <li key={b.id} className="flex items-center rounded-lg border border-slate-300 bg-white">
                 {canOperate ? (
                   <Link href={`/warehouse-inventory/split/${b.id}`} className={`${box} active:bg-slate-50`}>
                     {row}
@@ -39,7 +39,7 @@ export default function IntakeList({ bookings, hasAny, canOperate }: { bookings:
                 ) : (
                   <div className={box}>{row}</div>
                 )}
-                <ContactButtons phone={b.sender_phone} whatsapp={b.sender_whatsapp} name={b.sender_name} compact className="mt-2" />
+                <ContactButtons icons phone={b.sender_phone} whatsapp={b.sender_whatsapp} name={b.sender_name} className="py-2 pr-3" />
               </li>
             );
           })}
