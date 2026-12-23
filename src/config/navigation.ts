@@ -28,9 +28,9 @@ export type NavItem = {
 export const navItems: NavItem[] = [
   { label: "Dashboard", shortLabel: "Home", href: "/", icon: LayoutDashboard, anyOf: ["dashboard.view"] },
   { label: "Bookings", shortLabel: "Bookings", href: "/bookings", icon: ClipboardList, anyOf: ["bookings.view"] },
-  { label: "Customers", shortLabel: "Customers", href: "/customers", icon: Users, anyOf: ["customers.view"] },
   { label: "Pickups", shortLabel: "Pickups", href: "/pickups", icon: Truck, anyOf: ["pickups.view_all", "pickups.view_own"] },
   { label: "Warehouse", shortLabel: "Warehouse", href: "/warehouse-inventory", icon: Boxes, anyOf: ["warehouse.view"] },
+  { label: "Customers", shortLabel: "Customers", href: "/customers", icon: Users, anyOf: ["customers.view"] },
   { label: "Containers", shortLabel: "Containers", href: "/containers", icon: Container, anyOf: ["containers.view", "containers.manage"] },
   { label: "Accounts", shortLabel: "Accounts", href: "/accounts", icon: Wallet, anyOf: ["accounts.view"] },
   { label: "Tracking", shortLabel: "Tracking", href: "/tracking", icon: MapPinned, setting: "show_tracking_menu", anyOf: ["bookings.view", "warehouse.view", "pickups.view_all", "pickups.view_own"] },

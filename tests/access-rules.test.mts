@@ -77,3 +77,8 @@ test("warehouse pages follow the warehouse permissions: receiving, and the retur
   assert.equal(canAccess(["warehouse.view", "returns.complete"], "/warehouse-inventory/returns/sample-id"), true);
   assert.equal(canAccess(["warehouse.view", "warehouse.receive", "parcels.edit"], "/warehouse-inventory/returns/sample-id"), false);
 });
+
+test("the phone bar tabs are Home, Bookings, Pickups, Warehouse, then Customers under More", async () => {
+  const { navItems } = await import("../src/config/navigation.ts");
+  assert.deepEqual(navItems.slice(0, 5).map((i) => i.shortLabel), ["Home", "Bookings", "Pickups", "Warehouse", "Customers"]);
+});
