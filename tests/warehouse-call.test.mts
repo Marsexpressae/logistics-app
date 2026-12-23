@@ -1,0 +1,20 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+// The warehouse phones customers from its own lists, without searching for the booking first.
+const read = (f: string) => readFileSync(f, "utf8");
+
+test("every warehouse list and the return page offer Call and WhatsApp", () => {
+  for (const f of ["components/warehouse/IntakeList", "components/warehouse/StockList", "components/warehouse/ReturnsList", "components/warehouse/ToPrepareList", "app/warehouse-inventory/returns/[id]/page"]) {
+    assert.match(read(`src/${f}.tsx`), /<ContactButtons /, f);
+  }
+});
+
+test("the warehouse queries load both customer numbers", () => {
+  for (const f of ["app/warehouse-inventory/page.tsx", "components/warehouse/useReturnRequests.ts", "app/warehouse-inventory/returns/[id]/page.tsx"]) {
+    const embeds = read(`src/${f}`).match(/booking:bookings\([^)]*\)/g) ?? [];
+    assert.ok(embeds.length, f);
+    for (const e of embeds) assert.match(e, /sender_phone, sender_whatsapp/, `${f}: ${e}`);
+  }
+});

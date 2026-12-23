@@ -16,6 +16,7 @@ import { usePermissions } from "@/lib/profile-context";
 import { supabase } from "@/lib/supabase";
 import type { ReturnForm } from "@/lib/types";
 import { askText, confirmAction } from "@/lib/ask";
+import ContactButtons from "@/components/contact/ContactButtons";
 import BackLink from "@/components/ui/BackLink";
 import SignedFormCard from "@/components/warehouse/SignedFormCard";
 
@@ -24,7 +25,7 @@ export default function ReturnFormPage() {
   const form = useQuery<ReturnForm>(() =>
     supabase
       .from("returns")
-      .select("*, booking:bookings(code, invoice_no, sender_name, sender_phone, pickup_address, pickup_area), parcels(*)")
+      .select("*, booking:bookings(code, invoice_no, sender_name, sender_phone, sender_whatsapp, pickup_address, pickup_area), parcels(*)")
       .eq("id", id)
       .single()
   );
@@ -130,6 +131,8 @@ export default function ReturnFormPage() {
           )}
         </span>
       </div>
+
+      <ContactButtons phone={r.booking?.sender_phone ?? null} whatsapp={r.booking?.sender_whatsapp} name={r.booking?.sender_name} compact className="print:hidden" />
 
       {/* The printed form */}
       <div id="share-doc" className="rounded-lg border border-slate-200 bg-white p-6 text-sm print:border-0 print:p-0">

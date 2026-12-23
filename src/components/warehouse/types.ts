@@ -2,7 +2,7 @@ import { Boxes, Package, PackageCheck, Undo2, type LucideIcon } from "lucide-rea
 import type { Parcel } from "@/lib/types";
 
 export type Tab = "intake" | "unpacked" | "packed" | "returns";
-export type StockParcel = Parcel & { booking: { code: string; invoice_no: string | null; sender_name: string } };
+export type StockParcel = Parcel & { booking: { code: string; invoice_no: string | null; sender_name: string; sender_phone?: string | null; sender_whatsapp?: string | null } };
 
 // Each tab has its own colour and icon, so staff can recognise it without reading (used by the big tiles on phones).
 export const TABS: { key: Tab; label: string; hint: string; icon: LucideIcon; tile: string; tileOn: string }[] = [

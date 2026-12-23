@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ChevronDown, ChevronRight, Merge, MoveRight, Split, Undo2 } from "lucide-react";
+import ContactButtons from "@/components/contact/ContactButtons";
 import EmptyState from "@/components/ui/EmptyState";
 import { Button, ErrorMessage, StatusBadge, inputClass } from "@/components/ui/form";
 import { kg } from "@/lib/format";
@@ -50,13 +51,15 @@ export default function StockList({
   canOperate, canMove, canRequestReturn, canMerge, canSplit, onEdit, oneBooking, busy, requestReturn, moveTo, setMoveTo, moveSelected, moved, returnError, reload,
 }: StockListProps) {
   const groups = (list: StockParcel[]) => {
-    const byBooking = new Map<string, { bookingId: string; invoice: string; code: string; customer: string; parcels: StockParcel[] }>();
+    const byBooking = new Map<string, { bookingId: string; invoice: string; code: string; customer: string; phone: string | null; whatsapp: string | null; parcels: StockParcel[] }>();
     for (const p of list) {
       const g = byBooking.get(p.booking_id) ?? {
         bookingId: p.booking_id,
         invoice: p.booking?.invoice_no ?? p.booking?.code ?? "",
         code: p.booking?.code ?? "",
         customer: p.booking?.sender_name ?? "",
+        phone: p.booking?.sender_phone ?? null,
+        whatsapp: p.booking?.sender_whatsapp ?? null,
         parcels: [],
       };
       g.parcels.push(p);
@@ -191,6 +194,7 @@ export default function StockList({
                     </span>
                   </button>
                 </div>
+                <ContactButtons phone={g.phone} whatsapp={g.whatsapp} name={g.customer} compact className="px-3 pb-3" />
                 {isOpen && (
                   <div className="space-y-2 border-t border-slate-200 p-3">
                     {g.parcels.map((p) => (
@@ -282,6 +286,7 @@ export default function StockList({
                     <td className="px-4 py-3">
                       {g.customer} · <span className="font-mono text-xs text-slate-500">{g.code}</span> ·{" "}
                       {g.parcels.length} {g.parcels.length === 1 ? "package" : "packages"}
+                      <ContactButtons phone={g.phone} whatsapp={g.whatsapp} name={g.customer} compact className="mt-1" />
                     </td>
                     <td className="px-4 py-3 font-medium">{kg(g.parcels.reduce((s, p) => s + Number(p.weight_kg), 0))}</td>
                     <td className="px-4 py-3">{places}</td>

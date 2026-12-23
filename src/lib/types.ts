@@ -211,7 +211,7 @@ export type ReturnForm = {
   completed_at: string | null;
   completed_by_name: string | null;
   received_by_name: string | null;
-  booking?: Pick<Booking, "code" | "invoice_no" | "sender_name" | "sender_phone" | "pickup_address" | "pickup_area"> | null;
+  booking?: Pick<Booking, "code" | "invoice_no" | "sender_name" | "sender_phone" | "sender_whatsapp" | "pickup_address" | "pickup_area"> | null;
   parcels?: Parcel[];
   return_form_files?: { id: string }[]; // the signed form files (only their ids are loaded for the lists)
 };
@@ -229,7 +229,7 @@ export type ReturnRequest = {
   return_id: string | null; // set when the return form was made
   closed_at: string | null;
   closed_by_name: string | null;
-  booking?: Pick<Booking, "code" | "invoice_no" | "sender_name"> | null;
+  booking?: Pick<Booking, "code" | "invoice_no" | "sender_name" | "sender_phone" | "sender_whatsapp"> | null;
   return?: { code: string } | null;
 };
 

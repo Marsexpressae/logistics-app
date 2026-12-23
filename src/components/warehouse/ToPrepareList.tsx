@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronRight, Undo2 } from "lucide-react";
+import ContactButtons from "@/components/contact/ContactButtons";
 import { Button, Card, ErrorMessage } from "@/components/ui/form";
 import { confirmAction } from "@/lib/ask";
 import { formatDate, formatDay, kg } from "@/lib/format";
@@ -78,6 +79,7 @@ export default function ToPrepareList({ requests, parcels, canPrepare, canCancel
                 </span>
                 {expanded ? <ChevronDown className="h-5 w-5 shrink-0" aria-hidden="true" /> : <ChevronRight className="h-5 w-5 shrink-0" aria-hidden="true" />}
               </button>
+              <ContactButtons phone={r.booking?.sender_phone ?? null} whatsapp={r.booking?.sender_whatsapp} name={r.booking?.sender_name} compact className="px-3 pb-3" />
               {expanded && (
                 <div className="space-y-3 border-t border-slate-200 p-3">
                   {changed > 0 && (

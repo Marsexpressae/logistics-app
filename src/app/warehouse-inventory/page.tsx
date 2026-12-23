@@ -70,12 +70,12 @@ function WarehouseContent() {
   const parcels = useQuery<StockParcel[]>(() =>
     supabase
       .from("parcels")
-      .select("*, warehouse:warehouses(code, name), booking:bookings(code, invoice_no, sender_name)")
+      .select("*, warehouse:warehouses(code, name), booking:bookings(code, invoice_no, sender_name, sender_phone, sender_whatsapp)")
       .in("status", ["in_warehouse", "ready_for_return"]) // both are physically in the warehouse
       .order("barcode")
   );
   const returns = useQuery<ReturnForm[]>(() =>
-    supabase.from("returns").select("*, booking:bookings(code, invoice_no, sender_name), parcels(barcode, weight_kg, description), return_form_files(id)").order("created_at", { ascending: false }).limit(60)
+    supabase.from("returns").select("*, booking:bookings(code, invoice_no, sender_name, sender_phone, sender_whatsapp), parcels(barcode, weight_kg, description), return_form_files(id)").order("created_at", { ascending: false }).limit(60)
   );
 
   const requests = useReturnRequests(() => parcels.reload());

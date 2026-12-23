@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import ContactButtons from "@/components/contact/ContactButtons";
 import { Card } from "@/components/ui/form";
 import type { Booking } from "@/lib/types";
 
@@ -38,6 +39,7 @@ export default function IntakeList({ bookings, hasAny, canOperate }: { bookings:
                 ) : (
                   <div className={box}>{row}</div>
                 )}
+                <ContactButtons phone={b.sender_phone} whatsapp={b.sender_whatsapp} name={b.sender_name} compact className="mt-2" />
               </li>
             );
           })}

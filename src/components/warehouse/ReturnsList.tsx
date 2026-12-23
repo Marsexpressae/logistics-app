@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { AlertTriangle, ChevronDown, ChevronRight, Paperclip } from "lucide-react";
+import ContactButtons from "@/components/contact/ContactButtons";
 import { Card, StatusBadge } from "@/components/ui/form";
 import { formatDay, kg } from "@/lib/format";
 import { returnStage } from "@/lib/return-requests";
@@ -17,13 +18,15 @@ export default function ReturnsList({ list, hasAny, empty, canOperate, openRetur
   setOpenReturns: (v: string[]) => void;
 }) {
   const returnGroups = (list: ReturnForm[]) => {
-    const byBooking = new Map<string, { bookingId: string; invoice: string; code: string; customer: string; returns: ReturnForm[] }>();
+    const byBooking = new Map<string, { bookingId: string; invoice: string; code: string; customer: string; phone: string | null; whatsapp: string | null; returns: ReturnForm[] }>();
     for (const x of list) {
       const g = byBooking.get(x.booking_id) ?? {
         bookingId: x.booking_id,
         invoice: x.booking?.invoice_no ?? x.booking?.code ?? "",
         code: x.booking?.code ?? "",
         customer: x.booking?.sender_name ?? "",
+        phone: x.booking?.sender_phone ?? null,
+        whatsapp: x.booking?.sender_whatsapp ?? null,
         returns: [],
       };
       g.returns.push(x);
@@ -67,6 +70,7 @@ export default function ReturnsList({ list, hasAny, empty, canOperate, openRetur
                     {isOpen ? <ChevronDown className="h-6 w-6 text-slate-600" /> : <ChevronRight className="h-6 w-6 text-slate-600" />}
                   </span>
                 </button>
+                <ContactButtons phone={g.phone} whatsapp={g.whatsapp} name={g.customer} compact className="px-1" />
                 {isOpen && (
                   <ul className="mt-2 space-y-2 border-l-2 border-slate-200 pl-4">
                     {g.returns.map((x) => (

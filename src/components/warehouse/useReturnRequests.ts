@@ -11,7 +11,7 @@ import type { ReturnRequest } from "@/lib/types";
  */
 export function useReturnRequests(onChange: () => void) {
   const requests = useQuery<ReturnRequest[]>(() =>
-    supabase.from("return_requests").select("*, booking:bookings(code, invoice_no, sender_name)").eq("status", "open").order("needed_by").order("requested_at")
+    supabase.from("return_requests").select("*, booking:bookings(code, invoice_no, sender_name, sender_phone, sender_whatsapp)").eq("status", "open").order("needed_by").order("requested_at")
   );
   const refresh = useRef<() => void>(() => {});
   useEffect(() => {
