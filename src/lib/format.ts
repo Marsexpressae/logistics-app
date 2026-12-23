@@ -1,7 +1,11 @@
 import type { Payment } from "./types";
 
-export const money = (n: number) =>
-  Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Whole amounts show without ".00"; an amount with fils keeps both decimals. */
+export const money = (n: number) => {
+  const v = round2(Number(n));
+  const digits = v % 1 ? 2 : 0;
+  return v.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+};
 
 export const formatDate = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
