@@ -29,3 +29,10 @@ test("every warehouse tab uses the one card, with round finger-sized icon button
   assert.match(src, /h-11 w-11[^"`]*rounded-full/);
   assert.equal(src.match(/aria-label=/g)?.length, 2);
 });
+
+test("an invoice with one return shows its button and status once, on the card", () => {
+  const list = read("src/components/warehouse/ReturnsList.tsx");
+  assert.match(list, /const single = g\.returns\.length === 1;/);
+  assert.match(list, /\{!single && <StatusBadge large status=\{returnStage\(x\.status\)\} \/>\}/);
+  assert.match(list, /\{canOperate && !single && \(/);
+});

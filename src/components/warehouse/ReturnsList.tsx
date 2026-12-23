@@ -47,6 +47,8 @@ export default function ReturnsList({ list, hasAny, empty, canOperate, openRetur
             const isOpen = openReturns.includes(g.bookingId);
             const statuses = [...new Set(g.returns.map((x) => x.status))];
             const packages = g.returns.reduce((s, x) => s + (x.parcels?.length ?? 0), 0);
+            // one return: its button and status are on the card, so the box under it does not repeat them
+            const single = g.returns.length === 1;
             return (
               <li key={g.bookingId}>
                 <WarehouseCard
@@ -70,7 +72,7 @@ export default function ReturnsList({ list, hasAny, empty, canOperate, openRetur
                     </>
                   }
                   // one return: the button goes straight to it. More than one: open the card and choose.
-                  action={canOperate && g.returns.length === 1 && (
+                  action={canOperate && single && (
                     <Link href={`/warehouse-inventory/returns/${g.returns[0].id}`} className={`${cardAction} text-brand-700`}>
                       {g.returns[0].status === "open" ? "Form" : "View"}
                     </Link>
@@ -90,8 +92,8 @@ export default function ReturnsList({ list, hasAny, empty, canOperate, openRetur
                                   {(x.parcels ?? []).map((p) => `${p.barcode} (${kg(Number(p.weight_kg))})`).join(", ") || "no packages"}
                                 </span>
                               </span>
-                              <span className="flex shrink-0 items-center justify-between gap-2">
-                                <StatusBadge large status={returnStage(x.status)} />
+                              <span className="flex shrink-0 items-center justify-between gap-2 empty:hidden">
+                                {!single && <StatusBadge large status={returnStage(x.status)} />}
                                 {x.status === "completed" &&
                                   (x.return_form_files?.length ? (
                                     <span className="inline-flex items-center gap-1 text-sm text-green-800">
@@ -102,7 +104,7 @@ export default function ReturnsList({ list, hasAny, empty, canOperate, openRetur
                                       <AlertTriangle className="h-4 w-4" aria-hidden="true" /> No proof of return
                                     </span>
                                   ))}
-                                {canOperate && (
+                                {canOperate && !single && (
                                   <span className="flex items-center gap-1 rounded-md border border-brand-600 px-3 py-2 text-base font-semibold text-brand-700">
                                     {x.status === "open" ? "Form" : "View"} <ChevronRight className="h-5 w-5" />
                                   </span>
